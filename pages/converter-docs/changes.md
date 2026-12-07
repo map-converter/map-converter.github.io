@@ -11,6 +11,12 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-07
+
+- SBGN-ML files: a position or size written with a decimal comma (`w="60,5"`), as some tools write numbers in a
+  language that uses one, is read as 60.5. Before, the file was refused with "could not convert string to float". A
+  value that is no number (empty, `60px`) is still refused.
+
 ## 2026-11-28
 
 - CellDesigner files: a drug is read as a simple chemical when the file gives it a ChEBI, PubChem compound, KEGG compound
