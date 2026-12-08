@@ -41,6 +41,9 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
   bends. Left out only: a bend exactly on the line between its neighbours (it draws nothing), and a bend within 20 px
   of a process's or gate's box that lies at or behind its antenna's tip (it drew the antenna, or the turn of a gate's
   inputs, which the antenna now draws). A bend past the tip is a corner of the line and stays.
+- Rounded bends: a line yEd draws with smoothed bends gets, in its arc's extension,
+  `<drawing xmlns="https://viewer-source.github.io/ns/drawing" rounded="true"/>`, as SBGN-ML has bend points and no
+  corner style; a sharp line gets none. Not written for Newt, which writes no arc extension back.
 - From CellDesigner, the same, from CellDesigner's own geometry (`celldesigner.read(path)`).
 - For Newt, key bends only: a bend stays if leaving it out moves the line by more than
   20 px (`layout.bends`, as for CellDesigner), or the line without it runs through a node it does not
@@ -126,6 +129,8 @@ each message list naming the map ("map 2 of 3 in the file (id)"). Test: `tests/s
   outline colour and width from its `stroke` and `stroke-width` (black is the default and not kept); font sizes
   from it too, names and state variables and units. An arc's colour and width from the `stroke` and `stroke-width`
   of a style naming it (black and 1 not kept), drawn in GraphML and written back to SBGN-ML as a style naming the arc.
+- An arc whose extension holds `<drawing rounded="true"/>` in that namespace is drawn in GraphML with smoothed bends;
+  every other arc sharp.
 - Annotation: `bqbiol:is` (one entity) and `bqbiol:hasVersion` (a family) from identifiers.org
   links (db:id, the older db/id) or MIRIAM URNs, into the node properties `annotation.py` reads. Every other link, of
   any database and under any qualifier, is kept as read in the node property Identifiers (one line per bag: its

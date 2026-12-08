@@ -13,6 +13,10 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-08
 
+- SBGN-ML and GraphML: a line's rounded bends go both ways, line by line. A GraphML line with smoothed bends is
+  written to SBGN-ML with a small drawing extension on its arc, and such an arc is read back as a line with smoothed
+  bends. Before, every line from SBGN-ML came out sharp. The SBGN-ML for Newt carries none, as Newt writes no arc
+  extension back.
 - CellDesigner files: a line at a receptor (a protein of type receptor) starts or ends where CellDesigner places that
   anchor on the receptor's shape (its top dips at the middle, its sides end above the bottom's point), so the line's
   bends land where the author drew them and lines drawn with right angles keep them. Before, the anchor was taken on
