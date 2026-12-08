@@ -11,6 +11,16 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-08
+
+- CellDesigner files: a line at a receptor (a protein of type receptor) starts or ends where CellDesigner places that
+  anchor on the receptor's shape (its top dips at the middle, its sides end above the bottom's point), so the line's
+  bends land where the author drew them and lines drawn with right angles keep them. Before, the anchor was taken on
+  the box, up to a fifth of its height off, and every bend of the line moved with it.
+- CellDesigner files: a dissociation with bend points on its reactant's line has its process where CellDesigner draws
+  it, the segments of that line counted from the point where the three lines meet. Before, they were counted from the
+  reactant, and the process could sit next to the complex.
+
 ## 2026-12-07
 
 - SBGN-ML files: a position or size written with a decimal comma (`w="60,5"`), as some tools write numbers in a
