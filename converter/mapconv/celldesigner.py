@@ -844,7 +844,7 @@ def read(path):
         states = []
         pref = f(si, 'cd:proteinReference')
         pid = pref.text if pref is not None else None
-        if pid in receptor:
+        if pid in receptor and cls == 'PROTEIN':  # as the viewer draws it (cdrender portClass): a receptor drawn as a protein
             on_receptor.add(a.get('id'))
         rs, own = kin.get(pid, []), []  # the species' states in its own order, then the protein's other residues, empty
         for m in xs(si, 'cd:state/cd:listOfModifications/cd:modification'):
@@ -1072,6 +1072,23 @@ def read(path):
                             dashed=t.startswith('UNKNOWN_')))
     if unplaced:
         report.say('left out', 'references of %d reactions drawn as arcs (no process glyph to hold them): %s' % (len(unplaced), ', '.join(unplaced)))
+    # an end at a receptor's anchor inside its box (its top's dip, its bottom's point): out to the box's edge along the
+    # arc, as the viewer draws it on the plain macromolecule (cdrender whole), so no other tool draws it inside the glyph;
+    # the bends stay where the anchor put them
+    def out_of(i, at, Q):
+        x_, y_, w_, h_ = nodes[i].box
+        k = 6 if nodes[i].count > 1 else 0
+        c = cen(i); P = (c[0] + at[0], c[1] + at[1])
+        if not (x_ < P[0] < x_ + w_ - k and y_ < P[1] < y_ + h_ - k):
+            return at
+        E = cd_layout.layout.exit_point((x_, y_, w_ - k, h_ - k), P, Q)
+        return (E[0] - c[0], E[1] - c[1])
+    far = lambda i, at: (cen(i)[0] + at[0], cen(i)[1] + at[1])
+    for a in arcs:
+        if a.source in on_receptor:
+            a.source_at = out_of(a.source, a.source_at, a.points[0] if a.points else far(a.target, a.target_at))
+        if a.target in on_receptor:
+            a.target_at = out_of(a.target, a.target_at, a.points[-1] if a.points else far(a.source, a.source_at))
     for tag in ('cd:listOfLayers/cd:layer', 'cd:listOfGroups/cd:group'):  # an empty layer (CellDesigner's default two) says nothing
         k = sum(1 for x in xs(ext, tag) if x.tag.endswith('group') or any(len(c) for c in x))
         if k: report.say('left out', '%d %s left out' % (k, tag.split(':')[-1] + 's'))

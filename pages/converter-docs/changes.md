@@ -20,6 +20,9 @@ Changes inside the code that leave every file the same are listed only when they
 - CellDesigner files: a dissociation with bend points on its reactant's line has its process where CellDesigner draws
   it, the segments of that line counted from the point where the three lines meet. Before, they were counted from the
   reactant, and the process could sit next to the complex.
+- SBGN-ML and GraphML from CellDesigner files: where a receptor's anchor lies inside its box (the top's dip, the
+  bottom's point), the arc starts on the box's edge along its line, so other tools do not draw it inside the
+  macromolecule. Its bends stay where the anchor puts them.
 
 ## 2026-12-07
 
