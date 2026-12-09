@@ -13,6 +13,8 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-09
 
+- SBGN-ML to GraphML: a fill with a linear gradient becomes yEd's gradient fill, its first and last colour, in place of
+  one colour halfway between them. Other outputs keep that one colour.
 - SBML-qual: each input's sign is found by trying its regulator off and on in every state of the others, no longer
   read from how the rule is written. A regulator a rule names but never depends on is an input of sign unknown and
   said as a problem; rules given by another tool are compared with the lines drawn, and each disagreement is said.
