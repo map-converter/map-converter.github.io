@@ -115,10 +115,16 @@ model comes from its Activity Flow, and so does a map with no influence between 
   whose only influences are unknown keeps its level, as an input does. Each transition's notes give its rule in the
   .bnet notation. A gate without an input, and lines that carry no rule (to or from a compartment), are left out and
   said.
+- Inputs' signs: each regulator of a rule is tried off and on in every state of the others (up to 14 regulators; more
+  are read from the formula, and said): positive, negative, or dual when it acts both ways. A regulator the rule names
+  but never depends on (B in `A | (A & B)`) stays an input with sign unknown and is said as a problem. A line drawn
+  with a sign the rule does not follow (A drawn both raising and lowering C, so that it only lowers it) is said.
 - Rules from elsewhere: `write_qual(map, rules)` writes rules a tool gives in place of the map's own reading, one per
   node, each node then its own activity. A Process Description map reaches SBML-qual this way: a converter from PD to
   Activity Flow builds the Activity Flow map and its rules, which can hold what a drawing alone cannot (a remover that is
-  always present, a rule that keeps a node on).
+  always present, a rule that keeps a node on). Each given rule is compared with the lines drawn into its node, and a
+  regulator used with no line drawn, a line the rule never uses, a sign that differs, or lines into a node given no
+  rule are said as problems; the rules are written as given.
 - What a run needs beyond the file: the inputs' levels and the updating (synchronous, asynchronous), which SBML-qual
   leaves to the tool.
 - Drawing: each activity and each gate a general glyph with its box (an activity's names its qualitative species, as

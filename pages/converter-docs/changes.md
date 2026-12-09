@@ -13,6 +13,11 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-09
 
+- SBML-qual: each input's sign is found by trying its regulator off and on in every state of the others, no longer
+  read from how the rule is written. A regulator a rule names but never depends on is an input of sign unknown and
+  said as a problem; rules given by another tool are compared with the lines drawn, and each disagreement is said.
+  A line drawn with a sign the rule does not follow is said too. The Activity Flow reference maps give the same files;
+  a map with lines that contradict each other gets the signs its rules have.
 - SBGN-ML and GraphML: a name's colour and bold go both ways. SBGN-ML's `font-color` and `font-weight` (as Newt
   writes them) become the GraphML label's text colour and bold style, and a GraphML label's text colour and bold
   become a style with `font-color` and `font-weight`. Before, every name came out black and plain, so white names
