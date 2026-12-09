@@ -53,7 +53,8 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
   same map agree. It goes into the GraphML from CellDesigner too.
 - The map is moved to start at (20, 20): SBGN-ML's origin is the top left corner.
 - Colours and font sizes: the SBML render extension on the map (the spec's Appendix B), one style per fill,
-  outline (compartments) and font size, state variables and units by their glyph ids.
+  outline (compartments), font size and label colour and weight, state variables and units by their glyph ids. A
+  label's colour and bold are written as Newt writes them, `font-color` and `font-weight`.
 - Annotation: RDF in each glyph's extension, `bqbiol:is` (a family: `bqbiol:hasVersion`),
   identifiers.org links in Newt's form (`http://identifiers.org/uniprot:P53396`, `CHEBI:16947`,
   `hgnc:115`, `hgnc.symbol:ACLY`), from the same annotation as the CellDesigner writer.
@@ -127,7 +128,9 @@ each message list naming the map ("map 2 of 3 in the file (id)"). Test: `tests/s
 - State variables: value and variable back to `P@S455`, placed by the centre of their bbox.
 - Colours from the render extension (a colour id or the value itself; MINERVA writes the value), every glyph's
   outline colour and width from its `stroke` and `stroke-width` (black is the default and not kept); font sizes
-  from it too, names and state variables and units. An arc's colour and width from the `stroke` and `stroke-width`
+  from it too, names and state variables and units; a name's colour from `font-color` (a colour id or the value,
+  `#fff` read as `#FFFFFF`; black the default and not kept) and its bold from `font-weight`, drawn in GraphML as the
+  label's `textColor` and `fontStyle`. An arc's colour and width from the `stroke` and `stroke-width`
   of a style naming it (black and 1 not kept), drawn in GraphML and written back to SBGN-ML as a style naming the arc.
 - An arc whose extension holds `<drawing rounded="true"/>` in that namespace is drawn in GraphML with smoothed bends;
   every other arc sharp.

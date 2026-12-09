@@ -13,6 +13,11 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-09
 
+- SBGN-ML and GraphML: a name's colour and bold go both ways. SBGN-ML's `font-color` and `font-weight` (as Newt
+  writes them) become the GraphML label's text colour and bold style, and a GraphML label's text colour and bold
+  become a style with `font-color` and `font-weight`. Before, every name came out black and plain, so white names
+  on dark fills could not be read, and yEd maps lost their coloured names in SBGN-ML.
+
 - CellDesigner files: a line at an ion starts or ends on the ion's circle, a circle of its box's smaller side in the
   box's middle, as CellDesigner draws it. Before, the end was taken on the ellipse of the whole box, so on an ion wider
   than high (CellDesigner's Ca2+ is 46.25 by 36.25) a line at its side ended up to 5 off and its bends moved with it.
