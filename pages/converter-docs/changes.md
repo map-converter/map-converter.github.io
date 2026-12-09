@@ -17,6 +17,10 @@ Changes inside the code that leave every file the same are listed only when they
   activity's entity by its shape) is kept. GraphML gets it as the node property `SBGN unit at`, the unit's centre on the
   activity's box, so a drawing of the GraphML can put the entity's shape there; written back to SBGN-ML the unit stays
   at that place, no longer moved to the top's middle. CellDesigner and SBML outputs are as before.
+- SBGN-ML: clone markers are kept. A glyph's `<clone>` (with its label, if any) becomes the GraphML node properties
+  SBGN clone and SBGN clone label, and is written back as `<clone>` in SBGN-ML, so a map converted to GraphML and back
+  keeps its markers. Before, every clone marker was left out with a message. A map's clone marker colour, where the
+  file gives one in its extension (`clone-colour`, the viewer's drawing namespace), is kept too.
 - SBGN-ML: a name's colour is written as the colour itself (`font-color="#ffffff"`), as Newt writes it, no longer as a
   reference to a colour definition. Newt reads only the colour itself there, so names written white or coloured by the
   converter showed black in Newt. Files with a reference are still read.
