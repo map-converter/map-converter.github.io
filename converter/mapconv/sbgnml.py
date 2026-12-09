@@ -269,9 +269,8 @@ def write(diagram, newt=False, af=None):
             g.set('stroke-width', '%g' % (weight or 1))
             if size:
                 g.set('font-size', '%g' % size)
-            if text:  # a label's colour and weight as Newt writes them
-                etree.SubElement(cd, R + 'colorDefinition', id='text_%d' % k, value=text)
-                g.set('font-color', 'text_%d' % k)
+            if text:  # a label's colour and weight as Newt writes them: the colour by value, as Newt reads no definition there
+                g.set('font-color', text.lower())
             if bold:
                 g.set('font-weight', 'bold')
 

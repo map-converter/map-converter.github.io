@@ -13,6 +13,9 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-09
 
+- SBGN-ML: a name's colour is written as the colour itself (`font-color="#ffffff"`), as Newt writes it, no longer as a
+  reference to a colour definition. Newt reads only the colour itself there, so names written white or coloured by the
+  converter showed black in Newt. Files with a reference are still read.
 - SBGN-ML to GraphML: a fill with a linear gradient becomes yEd's gradient fill, its first and last colour, in place of
   one colour halfway between them. Other outputs keep that one colour, and a yEd gradient fill read from GraphML
   gives them that colour too.
