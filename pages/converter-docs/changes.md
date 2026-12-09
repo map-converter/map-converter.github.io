@@ -11,6 +11,12 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-10
+
+- SBGN-ML: a glyph of class `empty set`, the name SBGN Process Description Level 1 Version 2 gives the source and
+  sink, is read as one. Before, only `source and sink`, the name in libSBGN 0.3's schema, was read and an `empty set`
+  was left out with a message. Files are still written with `source and sink`, as the schema has it.
+
 ## 2026-12-09
 
 - SBGN-ML, Activity Flow: an activity's unit of information with no text keeps its size as well as its place. GraphML
