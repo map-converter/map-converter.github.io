@@ -11,6 +11,14 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-09
+
+- CellDesigner files: a line at an ion starts or ends on the ion's circle, a circle of its box's smaller side in the
+  box's middle, as CellDesigner draws it. Before, the end was taken on the ellipse of the whole box, so on an ion wider
+  than high (CellDesigner's Ca2+ is 46.25 by 36.25) a line at its side ended up to 5 off and its bends moved with it.
+- CellDesigner files: a drug inside a complex whose identifiers are kept in its notes (where CellDesigner keeps a
+  member's) becomes a simple chemical when one is a compound database's identifier, as a drug outside a complex does.
+  Before, it became an unspecified entity.
 ## 2026-12-08
 
 - SBGN-ML and GraphML: a line's rounded bends go both ways, line by line. A GraphML line with smoothed bends is
