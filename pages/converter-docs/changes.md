@@ -13,6 +13,11 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-09
 
+- SBGN-ML, Activity Flow: an activity's unit of information with no text keeps its size as well as its place. GraphML
+  gets both in the node property `SBGN unit at` (the centre on the activity's box, then the width and height, as
+  ratios of the box's). A unit with no place given is written at the top right, 0.3 of the activity's height, twice as
+  wide (as high for a simple chemical), where the viewer draws it; before, at the top's middle, 40 by 16. A value that
+  is not a number no longer stops the export.
 - SBGN-ML, Activity Flow: the place of an activity's unit of information with no text (the one that gives the
   activity's entity by its shape) is kept. GraphML gets it as the node property `SBGN unit at`, the unit's centre on the
   activity's box, so a drawing of the GraphML can put the entity's shape there; written back to SBGN-ML the unit stays
