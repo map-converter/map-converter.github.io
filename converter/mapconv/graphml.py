@@ -163,11 +163,12 @@ def read(path):
         outline = kind if kind in OUTLINE else None
         if outline:
             kind = 'Operator' if (l is not None and l.text.strip() in ('AND', 'OR', 'NOT') and 'ellipse' in outline) else OUTLINE[outline]
+        fills = fill_of(fill)
         nodes[n.get('id')] = Node(
             id=n.get('id'), kind=kind, outline=outline, box=tuple(float(geo.get(a)) for a in ('x', 'y', 'width', 'height')),
             labels=[(l.text or '').strip() for l in labs if not l.get('iconData')],
             parent=p.get('id') if p.tag.endswith('node') else None,
-            fill=fill_of(fill)[0], grad=fill_of(fill)[1],
+            fill=fills[0], grad=fills[1],
             line=line if kind == 'Compartment' and line != '#000000' else None,
             weight=float(border.get('width')) if kind == 'Compartment' and border is not None and border.get('width') else None,
             states=states(gn, res), units=us, unit_at=[at for _, at in ua], count=count(gn, us),
@@ -277,7 +278,7 @@ def corrected(m):
 
 def fill_of(f):  # a node's fill and, for yEd's gradient (color to color2), its two colours, the fill their middle
     a, b = (f.get('color'), f.get('color2')) if f is not None else (None, None)
-    if not (a and b):
+    if not (a and b and all(re.fullmatch(r'#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?', c) for c in (a, b))):
         return a, None
     a8, b8 = (c[1:] if len(c) == 9 else c[1:] + 'FF' for c in (a, b))
     m = '#' + ''.join('%02X' % round((int(a8[k:k + 2], 16) + int(b8[k:k + 2], 16)) / 2) for k in range(0, 8, 2))

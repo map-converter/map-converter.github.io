@@ -134,7 +134,7 @@ each message list naming the map ("map 2 of 3 in the file (id)"). Test: `tests/s
   of a style naming it (black and 1 not kept), drawn in GraphML and written back to SBGN-ML as a style naming the arc.
 - A fill naming a linear gradient: in GraphML yEd's gradient fill, its first stop as `color` and its last as `color2`,
   drawn from the top left corner to the bottom right; in every other output one colour, halfway between the two. A
-  radial gradient is read as that one colour too.
+  radial gradient is read as that one colour too, and a yEd gradient fill (GraphML) gives other outputs that colour.
 - An arc whose extension holds `<drawing rounded="true"/>` in that namespace is drawn in GraphML with smoothed bends;
   every other arc sharp.
 - Annotation: `bqbiol:is` (one entity) and `bqbiol:hasVersion` (a family) from identifiers.org
