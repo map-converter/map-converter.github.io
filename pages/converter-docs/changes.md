@@ -13,6 +13,9 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-10
 
+- SBGN-ML: a state variable's or unit of information's border width, where the file gives one other than 1 (Newt
+  writes them), is kept. GraphML gets it on the icon's border, and SBGN-ML written from it gives it back. Before, every
+  state variable and unit was written 1 wide, whatever the file gave.
 - GraphML: a compartment's name takes one of nine places (the corners, the middle of each side, the centre), by the
   third of the compartment its middle stands in across and down; before, six (top or bottom only), so a name beside
   the middle of a side went to the top or the bottom. An SBGN-ML label box is taken as the name's size only where it
