@@ -13,6 +13,11 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-10
 
+- Oval compartments: a compartment drawn as an ellipse stays one on every route. CellDesigner's OVAL class, a yEd group
+  of ellipse shape and SBGN-ML's glyph extension `<drawing shape="ellipse"/>` are read as an oval and written so.
+  Before, an oval compartment from CellDesigner came out as a rounded rectangle in GraphML and SBGN-ML, and a yEd
+  ellipse group was read as a rectangle. Tools that read SBGN-ML without this extension draw the compartment their own
+  way, as before.
 - GraphML and SBGN-ML: a line drawn in yEd as a Quadratic curve stays a curve. GraphML keeps it as yEd's curve with its
   straightness. SBGN-ML keeps the bend points as the arc's next points and the straightness in the arc's extension
   (`<drawing curve="..."/>`), so SBGN-ML written from it gives the curve back. Before, a curve came out as a line with
