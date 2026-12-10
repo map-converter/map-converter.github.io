@@ -13,6 +13,14 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-10
 
+- GraphML and SBGN-ML: a line drawn in yEd as a Quadratic curve stays a curve. GraphML keeps it as yEd's curve with its
+  straightness. SBGN-ML keeps the bend points as the arc's next points and the straightness in the arc's extension
+  (`<drawing curve="..."/>`), so SBGN-ML written from it gives the curve back. Before, a curve came out as a line with
+  softly rounded corners. Tools that read SBGN-ML without this extension draw the line through its bend points.
+- CellDesigner: an added reactant's or product's line of type Curve, with no bend points of its own, is read as the
+  curve CellDesigner draws (straight from the species halfway to the main line's start, then round it into the main
+  line), and written back as Curve where a curve has that shape. Any other curve goes to CellDesigner as bend points.
+  Before, such a line was read as straight and every line was written as Straight.
 - SBGN-ML: a state variable's or unit of information's border width, where the file gives one other than 1 (Newt
   writes them), is kept. GraphML gets it on the icon's border, and SBGN-ML written from it gives it back. Before, every
   state variable and unit was written 1 wide, whatever the file gave.

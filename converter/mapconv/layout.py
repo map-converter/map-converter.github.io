@@ -367,7 +367,7 @@ def visible(m):
                 t = exit_point(T.box, pts[k], prev)
                 a.target_at = at(T, t)
             pts = pts[:k]
-        a.points = unbent([s] + pts + [t])[1:-1]
+        a.points = unbent([s] + pts + [t])[1:-1] if a.curve is None else pts  # a curve's point on a straight run still places its curve
     return m
 
 
@@ -414,8 +414,8 @@ def aligned(m, tol=TOL):
                 p[ax] = v
             i = j + 1
     for a, P in zip(m.arcs, lines):
-        keep = [P[k] for k in range(1, len(P) - 1)
-                if not any(P[k - 1][x] == P[k][x] == P[k + 1][x] for x in (0, 1))]
+        keep = [P[k] for k in range(1, len(P) - 1)  # a curve's point on a level run still places its curve
+                if a.curve is not None or not any(P[k - 1][x] == P[k][x] == P[k + 1][x] for x in (0, 1))]
         a.points = [tuple(p) for p in keep]
     return m
 
