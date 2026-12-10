@@ -13,6 +13,10 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-10
 
+- GraphML: a compartment's name takes one of nine places (the corners, the middle of each side, the centre), by the
+  third of the compartment its middle stands in across and down; before, six (top or bottom only), so a name beside
+  the middle of a side went to the top or the bottom. An SBGN-ML label box is taken as the name's size only where it
+  fits the name.
 - SBGN-ML: a glyph of class `empty set`, the name SBGN Process Description Level 1 Version 2 gives the source and
   sink, is read as one. Before, only `source and sink`, the name in libSBGN 0.3's schema, was read and an `empty set`
   was left out with a message. Files are still written with `source and sink`, as the schema has it.
