@@ -97,8 +97,7 @@ NAME = [(' ', '_space_'), ('-', '_minus_'), ('/', '_slash_'), ('+', '_plus_'),
         ('φ', '_phi_'), ('χ', '_chi_'), ('ψ', '_psi_'), ('ω', '_omega_')]
 
 
-def one_corner(pts, near=1.01):
-    """A curve's points with each sharp corner, two points within `near` of each other, made one at their middle."""
+def one_corner(pts, near=1.01):  # a curve's points with each sharp corner (two points within near) one at their middle
     out, i = [], 0
     while i < len(pts):
         if i + 1 < len(pts) and math.dist(pts[i], pts[i + 1]) <= near:

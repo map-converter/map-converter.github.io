@@ -349,6 +349,8 @@ def visible(m):
         s = (centre(S)[0] + a.source_at[0], centre(S)[1] + a.source_at[1])
         t = (centre(T)[0] + a.target_at[0], centre(T)[1] + a.target_at[1])
         pts = list(a.points)
+        if a.curve is not None:  # a curve's points all place it (one inside a node still starts its curve), kept as they are
+            continue
         k = 0
         while k < len(pts) and inside(pts[k], S):
             k += 1
@@ -367,7 +369,7 @@ def visible(m):
                 t = exit_point(T.box, pts[k], prev)
                 a.target_at = at(T, t)
             pts = pts[:k]
-        a.points = unbent([s] + pts + [t])[1:-1] if a.curve is None else pts  # a curve's point on a straight run still places its curve
+        a.points = unbent([s] + pts + [t])[1:-1]
     return m
 
 

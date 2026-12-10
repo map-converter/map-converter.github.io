@@ -19,7 +19,8 @@ Changes inside the code that leave every file the same are listed only when they
   softly rounded corners. Tools that read SBGN-ML without this extension draw the line through its bend points.
 - CellDesigner: an added reactant's or product's line of type Curve, with no bend points of its own, is read as the
   curve CellDesigner draws (straight from the species halfway to the main line's start, then round it into the main
-  line), and written back as Curve where a curve has that shape. Any other curve goes to CellDesigner as bend points.
+  line, also for a species close to the main line), and written back as Curve where a curve has that shape. Any other
+  curve goes to CellDesigner as bend points.
   Before, such a line was read as straight and every line was written as Straight.
 - SBGN-ML: a state variable's or unit of information's border width, where the file gives one other than 1 (Newt
   writes them), is kept. GraphML gets it on the icon's border, and SBGN-ML written from it gives it back. Before, every
