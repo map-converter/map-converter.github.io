@@ -11,6 +11,11 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-11
+
+- GraphML: an oval compartment is an ellipse both open and folded in yEd (both views of the group); before, only
+  the open view.
+
 ## 2026-12-10
 
 - Oval compartments: a compartment drawn as an ellipse stays one on every route. CellDesigner's OVAL class, a yEd group

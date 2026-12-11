@@ -313,7 +313,7 @@ def write(diagram, ann, layout='straight'):
         # CellDesigner's name point is the text baseline: 12.5 below the label top (its save of estrogen v01)
         lx, ly = d.label_at or (6, 0)
         at = (x + lx, y + ly + 12.5)
-        if not oval:  # inside the compartment, as CellDesigner keeps it on saving
+        if d.outline != 'ShapeNode ellipse':  # inside the compartment, as CellDesigner keeps it on saving
             nm_ = ' '.join(' | '.join(t for t in d.labels if t.strip()).split())
             inside = cd_layout.name_inside(box[i], nm_, at)
             if math.dist(inside, at) > 0.05:
