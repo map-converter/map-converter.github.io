@@ -96,6 +96,11 @@ CellDesigner, so `diff` against a returned file shows only real changes.
 - Reaction edit points: frame with origin = reactant port, x axis =
   product port - reactant port, y axis = x axis turned 90 degrees (screen
   coordinates). The process glyph sits mid-segment `rectangleIndex`.
+- A reaction typed by its line (reduced notation: `REDUCED_PHYSICAL_STIMULATION`, `NEGATIVE_INFLUENCE`, ...): the
+  same frame, from the base reactant's port to the base product's (the centre where no `linkAnchor`), one
+  `lineDirection` per segment; CellDesigner's own files bend such lines (374 of 790 in the COVID-19 and Estrogen maps).
+  A bend at most 3.5 px outside a node is read as where the line meets it (the converter writes one 3 px outside for a
+  line that leaves the node level or upright beside its middle, where no place lies on it).
 - Modifier `targetLineIndex="-1,2"` = left of the reaction flow, `-1,3` =
   right (side middles); `-1,4`/`-1,5` the left corners, upstream/downstream, `-1,6`/`-1,7`
   the right ones (MINERVA's `getAnchorPointOnReactionRect`; confirmed by MINERVA's SBGN-ML of

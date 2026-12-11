@@ -13,6 +13,11 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-11
 
+- CellDesigner: a line between two entities (reduced notation, every line of an Activity Flow map, and influences on
+  Process Description maps) keeps its bends, written as the reaction's edit points in the advanced, straight & bends
+  and as drawn layouts. A line that leaves a node level or upright beside its middle keeps its way: from CellDesigner's
+  place there, or from a point just outside the node. Before, every such line was written straight from centre to
+  centre. The straight layout still writes them straight.
 - GraphML: an oval compartment is an ellipse both open and folded in yEd (both views of the group); before, only
   the open view.
 
