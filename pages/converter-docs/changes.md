@@ -11,6 +11,15 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-12
+
+- CellDesigner: a bent line between two entities ends on one of CellDesigner's places on the side it leaves or
+  arrives at, its level or upright leg moved sideways onto it, as CellDesigner's own maps end such lines; arrowheads lie
+  square on the border. A place another line took, or one that would lead the line through another glyph, goes to the
+  next; a side with none left, the centre, its leg still level. A multimer's lines end on its front copy. Before (the
+  day before), a line beside a node's middle ended at a point just
+  outside the node, and CellDesigner drew its arrowhead tilted.
+
 ## 2026-12-11
 
 - CellDesigner: a line between two entities (reduced notation, every line of an Activity Flow map, and influences on
