@@ -13,6 +13,11 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-12
 
+- SBGN-ML: a curved line written in SBGN-ML's own way (control points in the line's points, a Bezier curve) is read
+  as a curve, where before it was read as straight pieces.
+- CellDesigner: a curved line between a species and a process keeps its shape as edit points, one wherever the line
+  turns by 15 degrees, in the layouts that keep bends (as drawn, advanced); a circle stays a circle. Before, it came out
+  straight, and two processes between the same two species as two straight lines.
 - CellDesigner: a bent line between two entities ends on one of CellDesigner's places on the side it leaves or
   arrives at, its level or upright leg moved sideways onto it, as CellDesigner's own maps end such lines; arrowheads lie
   square on the border. A place another line took, or one that would lead the line through another glyph, goes to the
