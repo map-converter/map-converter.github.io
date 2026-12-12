@@ -22,6 +22,11 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-11
 
+- State variables: every state variable of a map that holds a value or a site (up to 7 characters: P, P@Y, Ac@K120)
+  now has one width, the width its widest text needs, so P and P@Y on one protein are the same shape, no longer a
+  circle beside a capsule. The width is measured from the text's real letter widths with room on both sides (before:
+  5.4 per character, so a site's text could touch the outline). A longer text (a word such as "inactive") is as wide
+  as it needs. GraphML icons and the state variables' boxes written to SBGN-ML follow the same rule.
 - CellDesigner: a line between two entities (reduced notation, every line of an Activity Flow map, and influences on
   Process Description maps) keeps its bends, written as the reaction's edit points in the advanced, straight & bends
   and as drawn layouts. A line that leaves a node level or upright beside its middle keeps its way: from CellDesigner's
