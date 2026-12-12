@@ -13,6 +13,9 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-12
 
+- CellDesigner: a process placed off the middle of its line is held there by one edit point where one is enough (no
+  added reactant or product, the nearer end a bend or an anchor), where before it always had two. The process is drawn
+  where it was, and a CellDesigner user has fewer points to delete when moving the line.
 - SBGN-ML: a curved line written in SBGN-ML's own way (control points in the line's points, a Bezier curve) is read
   as a curve, where before it was read as straight pieces.
 - CellDesigner: a curved line between a species and a process keeps its shape as edit points, one wherever the line

@@ -189,7 +189,8 @@ beside its centre moves onto that node's centre line, and a modifier up to 15 px
 it. Each move is listed under the map with the node and the distance. The other CellDesigner files move no
 node: straight, straight &amp; bends (the drawing of CellDesigner without the moves) and as drawn.</p>
 <p><b>As drawn</b>: CellDesigner (as drawn), for going back and forth between editors, keeps every node where the input map has it. A process
-glyph more than 3 px from midway is held where the input map has it by two edit points on the line, and a line
+glyph more than 3 px from midway is held where the input map has it by edit points on the line, one where one is
+enough (two when an added reactant or product joins the process), and a line
 that the input map draws level into a large node beside its centre gets one edit point just outside that node.
 Every added edit point lies at least 3 px outside the nodes, as CellDesigner draws lines over nodes. They are
 left out when the file is converted back. They make the file harder to edit in CellDesigner: a reaction changed by hand needs them removed.</p>

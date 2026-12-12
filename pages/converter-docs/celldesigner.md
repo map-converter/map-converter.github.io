@@ -670,8 +670,10 @@ that node, its centre or the place it takes (iNOS CaM 23.6 px onto the centre li
 process glyph placed only for a modifier straight across that could not be moved. Straight line moves no
 node. In both (straight & bends and advanced), a process glyph that something meets (a modifier, a logic
 gate, an added reactant or product) is held where yEd has it when that is more than 10 px from midway,
-within 30 px of the line and between 0.1 and 0.9 of its segment: two edit points on the line 10 px either
-side (fewer where an end node is nearer); else its lines run across the map to midway (cAMP: PDE3B, 186 px).
+within 30 px of the line and between 0.1 and 0.9 of its segment: one edit point on the line, as far beyond the
+process as the near end of its segment is before it, when the reaction has no added reactant or product and that end
+is a bend or an anchor. Otherwise two, 10 px either side (fewer where an end node is nearer). Else its lines run across the
+map to midway (cAMP: PDE3B, 186 px). As drawn holds a process the same way, one point where one is enough.
 
 Modifier arcs: the end on the process glyph. A process with several modifier arcs, one of which yEd
 ends off the process's centre (more than 2 px): that arc ends at the process glyph's point nearest its yEd
