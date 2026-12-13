@@ -11,6 +11,15 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-13
+
+- CellDesigner, as drawn: a process 12 px or more off the straight line between its two nodes (as a member of a circle
+  saved level or upright) is held where the file has it by two edit points at its antenna tips, its square on the piece
+  between them. Before, CellDesigner put the square midway on that line.
+- SBGN-ML: a process's or gate's antennas, written as its two ports, are 10 px long from its side whatever its size,
+  as the editor makes them. Before, they were half its side, at least 9 px (13 px on a 26 px square).
+
+
 ## 2026-12-12
 
 - CellDesigner: a process placed off the middle of its line is held there by one edit point where one is enough (no
