@@ -131,7 +131,9 @@ CellDesigner, so `diff` against a returned file shows only real changes.
 - Two processes on the same two species: no edit points, quarter ports (section "Twin processes by
   quarter ports"). Otherwise a straight line with the process glyph midway (`rectangleIndex="0"`).
 - Bends on extra reactant/product links: not needed.
-- Metabolites: 40x40 circles, centre kept.
+- Metabolites: 40x40 circles, centre kept, where the name fits inside; a longer name gets an ellipse of the same
+  height as wide as the name (CellDesigner draws it about 1.15 times Helvetica's widths), so the name stays inside, as
+  CellDesigner's own files widen their 70x25 for a long name. Read back, such an ellipse is the circle again.
 
 ## Complexes, multimers, bound ligands
 
@@ -611,7 +613,7 @@ a place (six edit points fewer).
 
 ## Metabolite circles: where lines meet them (advanced)
 
-A metabolite is a circle with its name drawn across the middle. In the advanced layout a line
+A metabolite is a circle, or an ellipse as wide as its name, with its name drawn across the middle. In the advanced layout a line
 meets it where the name is not (from PD02 eicosanoids: 85 of 104 lines from
 above or below at N or S, sideways lines mostly at ESE or WSW): at N or S when it leaves up or
 down, at ESE or WSW (the lower quarter of the side) when it leaves sideways. The way it leaves:
@@ -708,7 +710,7 @@ Open:
 - Move a whole subpathway in place of bend points (RAF1, MEK1/2 and ERK1/2 moved together by
   hand, keeping equal distances). Needs knowing what a subpathway is; separately.
 - What remains on CellDesigner's own maps: the yEd-oriented moves (modifiers onto process glyphs,
-  straightened main lines) also act on them; metabolites become 40 px circles.
+  straightened main lines) also act on them; metabolites become 40 px circles or, for a long name, ellipses as wide as the name.
 
 ## Hidden bends, reading CellDesigner
 

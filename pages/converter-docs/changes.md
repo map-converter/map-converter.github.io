@@ -13,6 +13,9 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-13
 
+- CellDesigner: a simple molecule whose name does not fit its 40 px circle is written as an ellipse of the same height
+  as wide as its name, so the name stays inside (5,10-methylene-THF 151 wide). Before, every simple molecule was a 40 px
+  circle and a long name ran past it. Read back to yEd or SBGN-ML, such an ellipse is the circle again.
 - CellDesigner, as drawn: a process 12 px or more off the straight line between its two nodes (as a member of a circle
   saved level or upright) is held where the file has it by two edit points at its antenna tips, its square on the piece
   between them. Before, CellDesigner put the square midway on that line.

@@ -146,7 +146,7 @@ segments level or upright, as CellDesigner draws them, against 15 with such a fr
 |---|---|
 | compartment alias (SQUARE, OVAL) | yEd group node with the name; outline in the paint, fill the band's colour, the paint at alpha 63 over white |
 | closeup compartments (SQUARE_CLOSEUP_*: a border line, no box) | a warning; drawn as a box to the map's edge | 
-| alias bounds | node box (metabolite circles back to the yEd size, centre kept; multimers shrink 6 per unit beyond 2: inverse of the forward rules) |
+| alias bounds | node box (metabolite circles back to the yEd size, centre kept, and an ellipse this converter widened for a name back to its circle; multimers shrink 6 per unit beyond 2: inverse of the forward rules) |
 | reaction | Process 18 x 18 (the maps' size) where CellDesigner draws the process glyph: midway on the main line's segment `rectangleIndex` |
 | edit points of a reaction or modifier | yEd bends (sharp, as CellDesigner draws them; within 3 px of one line aligned on it), from the edit point frame (inverse of `cd_layout.to_frame`); a modifier's frame ends at the point of the process glyph `targetLineIndex` names (side middle, 5 px beside the centre, or corner) |
 | arc ends | node centres (ports 0,0; CellDesigner's quarter ports only place the process glyph); advanced: ports as ports, a modifier at the point of the 18 px process `targetLineIndex` names (corners at 9, 9, side middles at 0, 9 across the flow) |
