@@ -13,6 +13,9 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-14
 
+- SBML: a species drawn by more than one glyph of the file's layout gets a clone marker on each of its glyphs, as SBGN
+  asks of a species shown more than once (Reactome's and Escher's SBML layouts draw common molecules once per
+  reaction). Before, the copies were drawn plain. A source or sink is never marked.
 - SBGN-ML: an arc's count written as a `stoichiometry` glyph, as Reactome's SBGN-ML export writes it, is read as its
   cardinality (2 on five lines of Reactome's Glucose metabolism, R-HSA-70326). Before, only the class `cardinality`
   was read and these counts were dropped. The converter still writes `cardinality`, the class libSBGN's schema has.
