@@ -13,6 +13,9 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-14
 
+- SBML: a compartment glyph of one unit by one is left out and said, where before it was drawn as a compartment. Reactome
+  writes such boxes for the compartments its diagram does not draw, all at one place under the cytosol: three on Glucose
+  metabolism (R-HSA-70326), drawn on top of one another with their names overlapping. Their species stay in the model.
 - SBML: a species drawn by more than one glyph of the file's layout is drawn plain again, as the file has it. The clone
   markers added to each copy earlier the same day are no longer made up, as SBML has no clone marker.
 - SBGN-ML: an arc's count written as a `stoichiometry` glyph, as Reactome's SBGN-ML export writes it, is read as its

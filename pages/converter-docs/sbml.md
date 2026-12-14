@@ -47,7 +47,8 @@ Level 2 annotation) into the map model, drawn where the file places it. Nothing 
   variables (EMPTY an empty one), units of information and the count, on each glyph of the species, where the general
   glyph places them. Multi as the package specifies it (species types with sites) is not read.
 - Left out and said: layouts after the first, general glyphs other than SBML-qual boxes and MINERVA's states, reactions
-  without a glyph, glyphs without a box. A file without a layout, or without species glyphs, is refused.
+  without a glyph, glyphs without a box, compartment glyphs of one unit by one (Reactome writes them for the
+  compartments its diagram does not draw). A file without a layout, or without species glyphs, is refused.
 - Render: each glyph's style by its id, else by its glyph type (typeList), the layout's own styles over the global
   ones: a species' or compartment's fill, a compartment's outline colour and width, a line's colour, a label's font
   size from its text glyph's style. Black outlines and lines are the default and not kept. Gradients and the shapes
