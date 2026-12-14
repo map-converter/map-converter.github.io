@@ -267,8 +267,9 @@ doi:10.1515/jib-2025-0018; source github.com/sbgn/process-descriptions, commit 1
 - Recorded as momapy does: names, state variables with sites, units of information, annotations
   (qualifier, resource), complex members with their own states, multimer count, family and members,
   logic gates, equivalence, source and sink, reversible processes, nested compartments, dashed arcs, and a
-  consumption's or production's cardinality (momapy's stoichiometry): an arc's `cardinality` glyph, read and written,
-  CellDesigner's stoichiometry other than 1, a number labelled on a yEd line; written only where one is set, its box
+  consumption's or production's cardinality (momapy's stoichiometry): an arc's `cardinality` glyph, read and written (a
+  `stoichiometry` glyph, as Reactome's export names it, read as the same and written as `cardinality`, the only class
+  libSBGN's schema has for it), CellDesigner's stoichiometry other than 1, a number labelled on a yEd line; written only where one is set, its box
   beside the line, at its place along it (the bbox read back as that place; the middle by default).
 - Not recorded: the kind of process (omitted, uncertain;
   read and written, not compared).

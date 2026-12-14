@@ -11,6 +11,13 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-14
+
+- SBGN-ML: an arc's count written as a `stoichiometry` glyph, as Reactome's SBGN-ML export writes it, is read as its
+  cardinality (2 on five lines of Reactome's Glucose metabolism, R-HSA-70326). Before, only the class `cardinality`
+  was read and these counts were dropped. The converter still writes `cardinality`, the class libSBGN's schema has.
+
+
 ## 2026-12-13
 
 - CellDesigner: a simple molecule whose name does not fit its 40 px circle is written as an ellipse of the same height
