@@ -11,6 +11,13 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-17
+
+- SBGN-ML: a state variable or unit of information keeps the size the file gives it, where before every state variable
+  of a map took one shared width. A 35 by 35 state variable written as a circle is drawn as a circle, as in the tool
+  that wrote it.
+
+
 ## 2026-12-14
 
 - SBML: a compartment glyph of one unit by one is left out and said, where before it was drawn as a compartment. Reactome
