@@ -243,7 +243,7 @@ def without_delays(m, form):
     ds = {i for i, d in m.nodes.items() if d.kind == 'Operator' and d.labels[:1] == [DELAY]}
     if not ds:
         return m
-    report.say('changed', 'delay: no %s form, its input joined to its target (%s)' % (form, ', '.join(sorted(ds))))
+    report.say('left out', 'delay dropped, no %s form: its input joined to its target (%s)' % (form, ', '.join(sorted(ds))))
     arcs = [a for a in m.arcs if a.source not in ds and a.target not in ds]
     for d in ds:
         outs = [a for a in m.arcs if a.source == d and (a.head or m.nodes[a.target].kind == 'Operator')]

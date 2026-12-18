@@ -13,6 +13,23 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-18
 
+- SBGN-ML: a Process Description file that holds what SBGN Process Description does not allow is said, one warning per
+  kind (lines between entities, a logic gate with several lines out, a NOT gate with several inputs), the file written
+  as drawn. Before, nothing said so.
+- Messages: a loss written in another form is said as left out with the word dropped (a dashed mark written solid, a
+  delay, an OR gate fed by a gate, the equivalence operator written as CellDesigner's unknown gate), where before it was
+  said as changed. Changed now means nothing was lost.
+- CellDesigner: a logic gate whose line goes into another gate is named as left out, with its inputs (CellDesigner has
+  no gate into a gate), where before it went without a message.
+- SBML: an SBML file given to the converter is refused as "SBML is not read", where before it was taken for SBGN-ML
+  and refused as "the file has 0 maps". SBML is written, not read.
+- CellDesigner: a map whose compartments are all closeups gives an empty SBGN-ML and SBML file, its closeups named as
+  left out, where before no file was made; its GraphML converts on.
+- CellDesigner: a logic gate CellDesigner has no type for (XOR) is dropped, written as its unknown gate ? and said, where
+  before no CellDesigner file was made.
+- CellDesigner: a state variable whose value CellDesigner does not list (active@S5) is written into the protein's
+  structural state and said, where before no CellDesigner file was made at all. A value in another case (p@S1) is
+  written in CellDesigner's spelling (P@S1), also said.
 - CellDesigner: a reaction that has no CellDesigner drawing of its own, as when a modelling tool added it to the file
   after CellDesigner, is left out and said, where before the whole file could not be read. The rest of the map is read
   as before.

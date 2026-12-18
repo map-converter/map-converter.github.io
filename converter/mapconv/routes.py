@@ -71,8 +71,22 @@ def outputs(path, standard=False):
     return out
 
 
+def plain_sbml(path):
+    # an SBML file that is not CellDesigner's (no CellDesigner drawing, modelDisplay): written here, never read
+    with open(path, 'rb') as f:
+        head = f.read(4096)
+    if b'<sbml' not in head:
+        return False
+    with open(path, 'rb') as f:
+        return b'modelDisplay' not in f.read()
+
+
 def _outputs(path, standard=False):
     ext = path.lower().rsplit('.', 1)[-1]
+    if ext in ('xml', 'sbml') and plain_sbml(path):
+        def refuse():
+            raise ValueError('SBML is not read: the converter writes SBML and reads GraphML, CellDesigner and SBGN-ML')
+        return [Output('', '', refuse)]
     # SBGN-ML, then for Newt; read() -> the map
     sbgn = lambda read: [Output('.sbgn', 'SBGN-ML', lambda: sbgnml.write(read())),
                          Output('-newt.sbgn', 'SBGN-ML (for Newt)', lambda: sbgnml.write(read(), True))]

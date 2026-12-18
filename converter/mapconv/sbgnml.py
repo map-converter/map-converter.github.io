@@ -119,10 +119,10 @@ def bbox(parent, x, y, w, h):
 
 def shifted(diagram, margin=20):
     # the map moved so that it starts at the margin: SBGN-ML's origin is its top left corner,
-    # yEd's anywhere
+    # yEd's anywhere; an empty map (closeup compartments only) stays empty
     d = copy.deepcopy(diagram)
-    dx = margin - min(n.box[0] for n in d.nodes.values())
-    dy = margin - min(n.box[1] for n in d.nodes.values())
+    dx = margin - min((n.box[0] for n in d.nodes.values()), default=margin)
+    dy = margin - min((n.box[1] for n in d.nodes.values()), default=margin)
     for n in d.nodes.values():
         n.box = (n.box[0] + dx, n.box[1] + dy) + tuple(n.box[2:])
     for a in d.arcs:
@@ -148,6 +148,7 @@ def write(diagram, newt=False, af=None):
     # reads this drawing)
     # an Activity Flow map (activities, no process glyph: read from SBGN-ML Activity Flow or SBML-qual) is written as one,
     # its delays kept; every other map as Process Description
+    checked = af is None  # an SBGN-ML file of its own (sbml.write reads the drawing only)
     af = af is not False and not any(d.kind in PROCESSES for d in diagram.nodes.values()) and \
         any(d.data.get('SBGN class') == 'biological activity' for d in diagram.nodes.values())
     if af:  # only what Activity Flow can say: no complex drawn with members, no state variable, influences and logic arcs
@@ -493,7 +494,29 @@ def write(diagram, newt=False, af=None):
     if turned:
         report.say('changed', '%d %s a process from the side or behind and %s at its antenna\'s tip: %s'
                    % (len(turned), 'arcs meet' if len(turned) > 1 else 'arc meets', 'turn' if len(turned) > 1 else 'turns', ', '.join(turned)))
+    if checked and not af:
+        not_pd(m)
     return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8').decode('utf-8')
+
+
+def not_pd(m):
+    # what the written map holds that SBGN Process Description does not allow, one warning per kind; the file is
+    # written as it is
+    own = {p.get('id'): g.get('id') for g in m.iter(S + 'glyph') for p in g.findall(S + 'port')}  # a port: its glyph
+    cls = {g.get('id'): g.get('class') for g in m.iter(S + 'glyph')}
+    flows = ('process', 'omitted process', 'uncertain process', 'association', 'dissociation')
+    gates = ('and', 'or', 'not', 'equivalence')
+    arcs = [(a.get('class'), own.get(a.get('source'), a.get('source')), own.get(a.get('target'), a.get('target')))
+            for a in m.findall(S + 'arc')]
+    between = [c for c, s, t in arcs if c not in ('logic arc', 'equivalence arc') and cls.get(s) not in flows + gates
+               and cls.get(t) not in flows + gates]
+    many = [g for g, k in cls.items() if k in gates and sum(1 for c, s, t in arcs if s == g and c != 'logic arc') > 1]
+    nots = [g for g, k in cls.items() if k == 'not' and sum(1 for c, s, t in arcs if t == g and c == 'logic arc') > 1]
+    for n, what in ((len(between), 'line%s between entities (%s)' % ('s' if len(between) > 1 else '', ', '.join(sorted(set(between))))),
+                    (len(many), 'logic gate%s with several lines out (%s)' % ('s' if len(many) > 1 else '', ', '.join(many))),
+                    (len(nots), 'NOT gate%s with several inputs (%s)' % ('s' if len(nots) > 1 else '', ', '.join(nots)))):
+        if n:
+            report.say('warning', '%d %s: not SBGN Process Description, written as drawn' % (n, what))
 
 
 def antenna(d, tip, pts):

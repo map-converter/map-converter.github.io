@@ -43,7 +43,7 @@
 #   reversible reaction, the entities on the upper (or left) side as reactants.
 # Checked by opening and saving in CellDesigner 4.4.2: no warning, nothing
 # dropped (ChEBI must be urn:miriam:obo.chebi:CHEBI%3A...).
-import math, os, re, sys
+import math, os, re
 from dataclasses import replace
 from struct import pack, unpack
 from lxml import etree
@@ -148,6 +148,20 @@ def cd_class(d):
     return CLASS[d.kind]
 
 
+def cd_state(txt, who):
+    # a state variable's value as CellDesigner spells it (p@S1 as P@S1); a value it does not list is kept as it is
+    # and said, as it goes into the structural state
+    v, at, site = txt.partition('@')
+    if not at or not v or v in STATE:
+        return txt
+    k = next((k for k in STATE if k.lower() == v.lower()), None)
+    if k:
+        report.say('changed', '%s: state variable %r written as %r, CellDesigner\'s spelling' % (who, txt, k + at + site))
+        return k + at + site
+    report.say('changed', '%s: state variable %r is no CellDesigner modification, written as its structural state' % (who, txt))
+    return txt
+
+
 def is_structural(txt):
     # a state variable without a modification state (cAMP: a bound ligand)
     return bool(txt) and '@' not in txt and txt not in STATE
@@ -184,7 +198,7 @@ def opened_ors(m):
                    [replace(outs[0], id='%s_%s' % (outs[0].id, i), source=i, points=[], source_at=(0.0, 0.0)) for i in ins]
     if not opened:
         return m
-    report.say('changed', 'OR gate fed by a gate: no CellDesigner form, its inputs joined to its target (%s)' % ', '.join(sorted(opened)))
+    report.say('left out', 'OR gate fed by a gate dropped, no CellDesigner form: its inputs joined to its target (%s)' % ', '.join(sorted(opened)))
     return replace(m, nodes={i: d for i, d in m.nodes.items() if i not in opened}, arcs=arcs)
 
 
@@ -203,9 +217,14 @@ def write(diagram, ann, layout='straight'):
     diagram = opened_ors(without_delays(without_tags(diagram, 'CellDesigner'), 'CellDesigner'))
     eq = [i for i, d in diagram.nodes.items() if d.kind == 'Operator' and d.labels[:1] == [EQUIV]]
     if eq:  # CellDesigner has no equivalence operator: its unknown gate, the line out a dashed stimulation
-        report.say('changed', 'equivalence operator written as CellDesigner\'s unknown gate ? (%s)' % ', '.join(eq))
+        report.say('left out', 'equivalence operator dropped, no CellDesigner form: written as its unknown gate ? (%s)' % ', '.join(eq))
         diagram = replace(diagram, nodes={i: replace(d, labels=['?']) if i in eq else d for i, d in diagram.nodes.items()},
                           arcs=[replace(a, head='stimulation', dashed=True) if a.source in eq else a for a in diagram.arcs])
+    odd = [i for i, d in diagram.nodes.items() if d.kind == 'Operator' and ' | '.join(d.labels).strip().upper() not in GATE]
+    if odd:  # a gate CellDesigner has no type for (XOR): its unknown gate, its lines as they are
+        report.say('left out', 'logic gate %s dropped, no CellDesigner form: written as its unknown gate ?' % ', '.join(
+            '%s (%s)' % (i, ' | '.join(diagram.nodes[i].labels).strip()) for i in odd))
+        diagram = replace(diagram, nodes={i: replace(d, labels=['?']) if i in odd else d for i, d in diagram.nodes.items()})
     # a curved line's sharp corners (two points a unit or less apart) one bend point each: CellDesigner's lines are
     # polylines, but for an added reactant's or product's own Curve (cd_layout link)
     diagram = replace(diagram, arcs=[replace(a, points=one_corner(a.points)) if a.curve is not None else a for a in diagram.arcs])
@@ -245,18 +264,20 @@ def write(diagram, ann, layout='straight'):
     W, H = drawing.size
 
     # proteins: one per label, residues from the state variables of all its nodes
-    sv = {i: [(txt, border_angle(rx, ry)) for txt, rx, ry in d.states] for i, d in ents.items() if d.kind in ('Macromolecule', 'Complex')}
+    sv = {i: [(cd_state(txt, label[i]), border_angle(rx, ry)) for txt, rx, ry in d.states] for i, d in ents.items() if d.kind in ('Macromolecule', 'Complex')}
+    # a value CellDesigner does not list (active@S5) has no residue: free text, as a bound ligand
+    structural = lambda txt: is_structural(txt) or txt.split('@')[0] not in STATE and txt.split('@')[0] != ''
     # bound ligands: CellDesigner has one structural state per species; same text twice (two cAMP) is written once
     struct = {}
     for i in sv:
-        st = [(txt, ang) for txt, ang in sv[i] if is_structural(txt)]
+        st = [(txt, ang) for txt, ang in sv[i] if structural(txt)]
         if st:
             # counts dropped (1:cAMP and 2:cAMP -> cAMP, as in a hand edit of estrogen);
             # placed where the icon with the highest count is
             name = lambda txt: re.sub(r'^\d+:', '', txt)
             cnt = lambda txt: int(re.match(r'^(\d+):', txt).group(1)) if re.match(r'^\d+:', txt) else 0
             struct[i] = ('/'.join(dict.fromkeys(name(txt) for txt, _ in st)), max(st, key=lambda q: cnt(q[0]))[1])
-        sv[i] = [(txt, ang) for txt, ang in sv[i] if not is_structural(txt)]
+        sv[i] = [(txt, ang) for txt, ang in sv[i] if not structural(txt)]
         if ents[i].kind == 'Complex' and sv[i]:
             report.say('left out', 'complex %s: state variables not converted' % i); sv[i] = []
     # a protein marked only by free text (Su, Glut: not in CellDesigner's menu) gets no empty
@@ -274,8 +295,6 @@ def write(diagram, ann, layout='straight'):
         pid = prot.setdefault(label[i], 'pr_' + sid(i))
         sites = res_of.setdefault(pid, [])
         for k, (txt, ang) in enumerate(sv[i]):
-            if txt.split('@')[0] and txt.split('@')[0] not in STATE:
-                sys.exit('state variable %r on %s: unknown modification state' % (txt, label[i]))
             # the same site on another node of this protein: same site (Pa@26), wherever the
             # icon sits (eNOS: Pa@26 at three places gave three residues); no site: same place.
             # Site names are not written: CellDesigner and MINERVA show only the modification
@@ -477,6 +496,15 @@ def write(diagram, ann, layout='straight'):
                    and (e.source if e.target == o else e.target) in ents] for o in ops}
     for o in ops:  # left to right, as in a CellDesigner file
         gate_in[o].sort(key=lambda m: (N[m].box[0], N[m].box[1]))
+    gname = lambda o: ' | '.join(N[o].labels).strip() or o
+    for o in sorted(ops):  # a gate whose line out goes into another gate: CellDesigner has no gate into a gate
+        into = [e.target if e.source == o else e.source for e in E if o in (e.source, e.target) and e.head is None
+                and (e.target if e.source == o else e.source) in ops]
+        outer = [g for g in into if any(e.source == g and e.head is not None for e in E)]
+        if outer and not any(e.source == o and e.head is not None for e in E):
+            report.say('left out', 'logic gate %s (%s of %s) into gate %s (%s): CellDesigner has no gate into a gate, '
+                       'left out with its %d lines' % (o, gname(o), ', '.join(label[m] or m for m in gate_in[o]), outer[0],
+                                                        gname(outer[0]), len(gate_in[o]) + 1))
     for e in E:
         if e.source in ops and e.target in procs and e.head in MOD:
             for m in gate_in[e.source]:  # CellDesigner lists the gate's inputs (the mevalonate gate)
@@ -549,7 +577,7 @@ def write(diagram, ann, layout='straight'):
 
     def typed(e, t):  # a dashed arc: CellDesigner's unknown type, or the type itself with a note
         if not e.dashed: return t
-        if t not in UNKNOWN: report.say('changed', 'arc %s: dashed %s written solid (CellDesigner has no unknown form)' % (e.id, t))
+        if t not in UNKNOWN: report.say('left out', 'arc %s: dashed mark of %s dropped, written solid (CellDesigner has no unknown form)' % (e.id, t))
         return UNKNOWN.get(t, t)
     lr = etree.SubElement(model, 'listOfReactions')
     n_ref = [0]

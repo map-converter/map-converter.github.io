@@ -297,14 +297,14 @@ JOINED = ('join', 'merg', 'split', 'written as', 'drawn as', 'read as', ' cut', 
 
 def explained(kind, gain, only, said):
     # whether a message of the conversion names this kind's difference by the kind's words, or a name on one side
-    # only: a loss by a left out line (or a rule problem) or a changed line that joins, splits or rewrites; a gain by
-    # such a changed line only
+    # only: a loss by a left out line (or a rule problem) or a line that joins, splits or rewrites; a gain by such a
+    # line only (a changed one, or a left out one that says what was written in its place)
     words_ = WORDS.get(kind, ()) + ((kind, 'gate', 'operator') + LOST_ARCS if kind in MODIFIERS else ()) + (
         LOST_ARCS if kind in (FLUX, 'logic arc') else ())
     has = lambda w, t: re.search(r'(?<!\w)%s' % re.escape(w), t) is not None  # a word's start, not inside another word
     for k, m in said:
         t = (m or '').lower()
-        rewrite = k == 'changed' and any(w in t for w in JOINED)
+        rewrite = k in ('changed', 'left out') and any(w in t for w in JOINED)
         if not (rewrite or not gain and k in ('left out', 'problem')):
             continue
         if kind in ('other', 'other arc'):  # what the count cannot name (another palette's shapes): any loss said

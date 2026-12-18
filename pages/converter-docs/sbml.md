@@ -10,6 +10,9 @@ noindex: true
 `mapconv/sbml.read` reads an SBML file that has a layout (the Layout package of Level 3, or the same elements in a
 Level 2 annotation) into the map model, drawn where the file places it. Nothing is moved or laid out on the way.
 
+The Converter page and the command line do not read SBML: an SBML file given to them (other than CellDesigner's) is
+refused with "SBML is not read". The reader below is used by the converter's own tests.
+
 - Compartment glyphs: compartments, named by their text glyph or the compartment's name.
 - Species glyphs: the glyph from the species' SBO term (`SPECIES` in the reader): protein and Reactome's sets
   macromolecule, complex, simple chemical, nucleic acid feature (mRNA and gene with their unit of information), empty
