@@ -77,7 +77,8 @@ of one map look the same. The meaning is the map's biology, as the other formats
 - Reactions: one per process glyph, its SBO term by the process (process 375, omitted 397, uncertain 396, association
   177, dissociation 180). Consumed entities are reactants, produced ones products. A process with no consumption is
   reversible: the products at its first port are written as reactants. Modifiers by their SBO term: catalysis 13,
-  inhibition 20, stimulation 459, necessary stimulation 461, modulation 594.
+  inhibition 20, stimulation 459, necessary stimulation 461, modulation 594. A process's references (PubMed, DOI) as
+  `bqbiol:isDescribedBy`, one bag each.
 - A logic gate on a process: each input of the gate is a modifier of the process, with the SBO term of the gate's arc
   (SBML core has no gate). Gates feeding gates are followed down to their entities. An input of a NOT gate takes the
   opposite sign: NOT A stimulating a process writes A as its inhibitor. The gate is drawn (a general glyph with its box
@@ -92,7 +93,8 @@ of one map look the same. The meaning is the map's biology, as the other formats
   glyph per name, a compartment's name in a strip along its top.
 - Render: every glyph that draws a box has a style (its fill, outline colour and width, a shape by its kind: rounded
   rectangle, rectangle or ellipse), every line a style with its colour and its SBGN head as a line ending (production,
-  stimulation, catalysis, inhibition, necessary stimulation, modulation), every name a style with its font size. Render
+  stimulation, catalysis, inhibition, necessary stimulation, modulation) and its width, every name a style with its
+  font size, colour and bold. Render
   fixes no defaults, so every attribute is written.
 - Checked: every reference map writes SBML that libSBML reads without an error, Layout and Render included;
   SBMLNetwork draws them. Read back, each CellDesigner reference map keeps its entities and reactions within the limits

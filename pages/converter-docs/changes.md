@@ -13,6 +13,29 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-18
 
+- CellDesigner: line colours and widths are read and written, where before every line was read black and written
+  black at width 1 (ACSN's invasion map: 136 red and green lines and 805 grey ones kept through SBGN-ML and GraphML).
+- GraphML to CellDesigner: an element part of a compartment but drawn outside it is kept, with a warning naming it,
+  as CellDesigner allows it; before it was left out (ACSN's invasion map back from GraphML: 580 of 582 species, 514
+  before). SBGN-ML and SBML still leave it out and the marked GraphML still shows it.
+- SBGN-ML: a process with a CellDesigner Curve link keeps the orientation it has with a Straight one, where before
+  the curve's helper point could turn it level (2 of 47 on the PD map's Glycolysis).
+- CellDesigner: an association or dissociation with one species twice (a complex both reactant and product) keeps
+  its process on the map, where before it went 240,000 px off it and moved the whole SBGN-ML map with it.
+- CellDesigner: a logic gate's dashed (unknown) line into a process is written as its unknown type and read back
+  dashed, where before it went solid both ways; a gate between entities already kept it.
+- SBGN-ML: a hypothetical entity keeps its mark, in its glyph's extension, and is read back as hypothetical, where
+  before the mark was lost on the way through SBGN-ML.
+- SBML and SBML-qual: a line's width and a label's colour and bold are written into the render information, where
+  before every line was width 1 and every label black and plain (Newt's 1.25 lines among them).
+- SBML: a reaction's references (PubMed, DOI) are written as bqbiol:isDescribedBy, one bag each, where before the SBML
+  file had none.
+- CellDesigner: a complex with no name, written with its members' names as CellDesigner's name for it, is said.
+- GraphML: a line's colour and width, and the outline colour and width of every glyph, are read, where before only a
+  compartment's outline was. A map's coloured lines and outlines now reach SBGN-ML and SBML from GraphML (the urea
+  cycle's blue lines, AsthmaMap's outlines).
+- CellDesigner and SBGN-ML: an entity identified by a UniProt (or HGNC) link alone keeps it, where before it was written
+  with no identifier.
 - SBGN-ML: a Process Description file that holds what SBGN Process Description does not allow is said, one warning per
   kind (lines between entities, a logic gate with several lines out, a NOT gate with several inputs), the file written
   as drawn. Before, nothing said so.

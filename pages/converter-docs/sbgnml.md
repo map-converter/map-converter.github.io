@@ -48,6 +48,9 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
   glyph's extension, `<drawing xmlns="https://viewer-source.github.io/ns/drawing" shape="ellipse"/>`, as SBGN-ML gives
   a compartment no shape (the specification lets it take any); a rectangular one gets none. Not written for Newt, which
   draws every compartment in its own shape.
+- Hypothetical entities: an entity drawn hypothetical (CellDesigner's hypothetical, a dashed border in yEd) gets, in
+  its glyph's extension, `<drawing xmlns="https://viewer-source.github.io/ns/drawing" hypothetical="true"/>`, and is
+  read back as hypothetical; SBGN Process Description has no hypothetical mark.
 - From CellDesigner, the same, from CellDesigner's own geometry (`celldesigner.read(path)`).
 - For Newt, key bends only: a bend stays if leaving it out moves the line by more than
   20 px (`layout.bends`, as for CellDesigner), or the line without it runs through a node it does not

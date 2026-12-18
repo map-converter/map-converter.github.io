@@ -571,6 +571,24 @@ def annotate(el, data, links, used):
             etree.SubElement(bag, '{%s}li' % RDF, {'{%s}resource' % RDF: u})
 
 
+def cited(el, d, used):
+    # a process's references (PubMed, DOI) as bqbiol:isDescribedBy, one bag each, as MINERVA holds them
+    from .annotation import references
+    refs = references(d.data.get('References')) if d is not None else []
+    uris = sbgnml.identifiers(refs)
+    if len(uris) < len(refs):
+        report.say('left out', '%s: references of databases not written: %s' % (
+            el.get('id'), ' '.join(u for u in refs if u.split(':')[2] not in sbgnml.DB)))
+    if not uris:
+        return
+    el.set('metaid', sid('meta_' + el.get('id'), used))
+    rdf = etree.SubElement(etree.SubElement(el, 'annotation'), '{%s}RDF' % RDF, nsmap={'rdf': RDF, 'bqbiol': sbgnml.BQBIOL})
+    desc = etree.SubElement(rdf, '{%s}Description' % RDF, {'{%s}about' % RDF: '#' + el.get('metaid')})
+    for u in uris:
+        etree.SubElement(etree.SubElement(etree.SubElement(desc, '{%s}isDescribedBy' % sbgnml.BQBIOL), '{%s}Bag' % RDF),
+                         '{%s}li' % RDF, {'{%s}resource' % RDF: u})
+
+
 def lay_el(parent, tag, **a):
     L = '{%s}' % LAYOUT
     return etree.SubElement(parent, L + tag, {L + k: str(v) for k, v in a.items()})
@@ -591,9 +609,14 @@ def lay_curve(parent, line):
         lay_el(sg, 'start', x=repr(float(p0[0])), y=repr(float(p0[1]))); lay_el(sg, 'end', x=repr(float(p1[0])), y=repr(float(p1[1])))
 
 
+def style_of(d):
+    # a label's (font size, colour, bold), as the map gives them
+    return d.font, d.text, d.bold
+
+
 def lay_texts(lay, texts, used):
-    # a text glyph per (layout glyph id, text, box, font size, a compartment's): a compartment's name in a strip along its
-    # top. The text glyphs' (id, font size), for their styles
+    # a text glyph per (layout glyph id, text, box, its style, a compartment's): a compartment's name in a strip along
+    # its top. The text glyphs' (id, style), for their styles
     out = []
     texts = [x for x in texts if x[1]]
     if texts:
@@ -621,7 +644,7 @@ def write(diagram):
     G, L, R = '{%s}' % sbgnml.NS, '{%s}' % LAYOUT, '{%s}' % sbgnml.RENDER
     sb = etree.fromstring(sbgnml.write(diagram, af=False).encode('utf-8'))
     node_of = {sbgnml.xml_id(i): i for i in N}
-    colour_of = {sbgnml.xml_id(a.id): a.line for a in diagram.arcs}
+    colour_of = {sbgnml.xml_id(a.id): (a.line, a.weight) for a in diagram.arcs}  # a line's colour and width
     glyphs = {g.get('id'): g for g in sb.iter(G + 'glyph')}
     port_of = {p.get('id'): g.get('id') for g in glyphs.values() for p in g.findall(G + 'port')}
     cls = lambda g: glyphs[g].get('class')
@@ -726,6 +749,7 @@ def write(diagram):
         lr = model.find('listOfReactions')
         el = E(lr if lr is not None else E(model, 'listOfReactions'), 'reaction', id=r, reversible='true' if rev else 'false',
                fast='false', sboTerm='SBO:' + PROCESS_SBO[cls(p)])
+        cited(el, N.get(node_of.get(p)), used)
         refs = []
         for lst in ('listOfReactants', 'listOfProducts', 'listOfModifiers'):
             mine = [x for x in items if x[0] == lst]
@@ -770,7 +794,7 @@ def write(diagram):
         lay_curve(parent, [q for k, q in enumerate(line) if not k or q != line[k - 1]][::-1 if back else 1])
 
     gid, texts = {}, []  # SBGN-ML glyph -> layout glyph id; (layout glyph id, text, SBGN-ML glyph, a compartment's)
-    lines = defaultdict(list)  # (SBGN-ML arc class, colour) -> the layout ids of its curves; ('process', None): reaction glyphs
+    lines = defaultdict(list)  # (SBGN-ML arc class, colour, width) -> the layout ids of its curves; ('process', None, None): reaction glyphs
     comps = [g for g in glyphs if cls(g) == 'compartment' and node_of.get(g)]
     if comps:
         lcg = LE(lay, 'listOfCompartmentGlyphs')
@@ -795,7 +819,7 @@ def write(diagram):
                 segs = LE(LE(rg, 'curve'), 'listOfCurveSegments')
                 sg = LE(segs, 'curveSegment'); sg.set('{%s}type' % XSI, 'LineSegment')
                 LE(sg, 'start', x=repr(ports[0][0]), y=repr(ports[0][1])); LE(sg, 'end', x=repr(ports[1][0]), y=repr(ports[1][1]))
-                lines['process', None].append(gid[p])
+                lines['process', None, None].append(gid[p])
             else:
                 bbox(rg, p)
             lsr = LE(rg, 'listOfSpeciesReferenceGlyphs')
@@ -803,7 +827,7 @@ def write(diagram):
                 srg = LE(lsr, 'speciesReferenceGlyph', id=sid('srg_' + ref, used), speciesReference=ref, speciesGlyph=gid[g],
                          role=role)
                 curve(srg, chain, back=c == 'consumption')  # from the process to a reactant or product (Layout 3.10.1)
-                lines[c, colour_of.get(chain[0].get('id'))].append(srg.get(L + 'id'))
+                lines[(c,) + colour_of.get(chain[0].get('id'), (None, None))].append(srg.get(L + 'id'))
     # logic gates (their box and name; their lines are drawn with the modifiers above) and the arcs into entities
     if gates or loose:
         lag = LE(lay, 'listOfAdditionalGraphicalObjects')
@@ -817,9 +841,9 @@ def write(diagram):
             rf = LE(LE(gg, 'listOfReferenceGlyphs'), 'referenceGlyph', id=sid('rf_' + chain[-1].get('id'), used), glyph=gid[t],
                     reference=ent(t), role=ROLE[c])
             curve(rf, chain)
-            lines[c, colour_of.get(chain[0].get('id'))].append(rf.get(L + 'id'))
+            lines[(c,) + colour_of.get(chain[0].get('id'), (None, None))].append(rf.get(L + 'id'))
     texts = lay_texts(lay, [(g, text, (lambda b: (b.get('x'), b.get('y'), b.get('w'), b.get('h')))(glyphs[sg].find(G + 'bbox')),
-                             N[node_of[sg]].font if node_of.get(sg) else None, top) for g, text, sg, top in texts], used)
+                             style_of(N[node_of[sg]]) if node_of.get(sg) else (None, None, False), top) for g, text, sg, top in texts], used)
     render(lay, [(gid[g], N[node_of[g]], cls(g)) for g in gid if g in node_of and cls(g) not in PROCESS_SBO], lines, texts, used)
     in_order(lay)
     return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8').decode('utf-8')
@@ -847,13 +871,13 @@ def render(lay, shapes, lines, texts, used):
     for lid, d, c in shapes:
         boxes[d.fill or '#FFFFFF', d.line or '#000000', d.weight or 1, SHAPE.get(c, 'rectangle'), RADIUS.get(c, '0')].append(lid)
     fonts = defaultdict(list)
-    for t, size in texts:
-        fonts[size or 10].append(t)
+    for t, (size, colour, bold) in texts:
+        fonts[size or 10, colour or '#000000', bold].append(t)
     if not (boxes or lines or fonts):
         return
     lri = etree.SubElement(lay, R + 'listOfRenderInformation', {R + 'versionMajor': '1', R + 'versionMinor': '0'})
     ri = etree.SubElement(lri, R + 'renderInformation', {R + 'id': sid('render', used), R + 'programName': 'map-converter'})
-    heads = [c for c in HEADS_R if any(k == c for k, _ in lines)]
+    heads = [c for c in HEADS_R if any(k[0] == c for k in lines)]
     if heads:
         le = etree.SubElement(ri, R + 'listOfLineEndings')
         for c in heads:
@@ -877,8 +901,8 @@ def render(lay, shapes, lines, texts, used):
     style = lambda name, ids, **a: etree.SubElement(
         etree.SubElement(ls, R + 'style', {R + 'id': sid(name, used), R + 'idList': ' '.join(ids)}), R + 'g',
         {R + k.replace('_', '-'): str(v) for k, v in a.items()})
-    for (c, colour), ids in lines.items():
-        g = style('line_' + c.replace(' ', '_'), ids, stroke=colour or '#000000', stroke_width=1, fill='none')
+    for (c, colour, width), ids in lines.items():
+        g = style('line_' + c.replace(' ', '_'), ids, stroke=colour or '#000000', stroke_width='%g' % (width or 1), fill='none')
         if c in heads:
             g.set(R + 'endHead', 'head_' + c.replace(' ', '_'))
     for (fill, stroke, width, shape, radius), ids in boxes.items():
@@ -888,9 +912,11 @@ def render(lay, shapes, lines, texts, used):
             el.attrib.update({R + 'cx': '50%', R + 'cy': '50%', R + 'rx': '50%', R + 'ry': '50%'})
         else:
             el.attrib.update({R + 'x': '0', R + 'y': '0', R + 'width': '100%', R + 'height': '100%', R + 'rx': radius, R + 'ry': radius})
-    for size, ids in fonts.items():
-        style('text', ids, stroke='#000000', font_family='sans-serif', font_size='%g' % size, text_anchor='middle',
-              vtext_anchor='middle')
+    for (size, colour, bold), ids in fonts.items():
+        g = style('text', ids, stroke=colour, font_family='sans-serif', font_size='%g' % size, text_anchor='middle',
+                  vtext_anchor='middle')
+        if bold:
+            g.set(R + 'font-weight', 'bold')
 
 
 # Writing SBML-qual: an Activity Flow map as a logical model (the qual package, specifications/chaouiya-2015.md) with its
@@ -1194,7 +1220,7 @@ def write_qual(diagram, rules=None, names=None):
         for i in comps:
             gid[i] = sid('cg_' + i, used)
             lay_box(lay_el(lcg, 'compartmentGlyph', id=gid[i], compartment=comp_ids[label(N[i])]), N[i].box)
-            texts.append((gid[i], label(N[i]), N[i].box, N[i].font, True))
+            texts.append((gid[i], label(N[i]), N[i].box, style_of(N[i]), True))
             shapes.append((gid[i], N[i], 'compartment'))
     lag = lay_el(lay, 'listOfAdditionalGraphicalObjects')
     for i, d in N.items():
@@ -1202,7 +1228,7 @@ def write_qual(diagram, rules=None, names=None):
             gid[i] = sid(('qg_' if i in glyph_of else 'og_') + i, used)
             ref = var(i) if i in glyph_of else delays.get(i)
             lay_box(lay_el(lag, 'generalGlyph', id=gid[i], **({'reference': ref} if ref else {})), d.box)
-            texts.append((gid[i], label(d) if i in glyph_of else ('τ' if i in delays else gate(i)), d.box, d.font, False))
+            texts.append((gid[i], label(d) if i in glyph_of else ('τ' if i in delays else gate(i)), d.box, style_of(d), False))
             shapes.append((gid[i], d, 'and' if i in ops else 'macromolecule' if d.kind == 'Macromolecule' else d.kind.lower()))
 
     def owner(a):
@@ -1236,7 +1262,7 @@ def write_qual(diagram, rules=None, names=None):
         p0 = (centre(s_)[0] + a.source_at[0], centre(s_)[1] + a.source_at[1]) if any(a.source_at) else sbgnml.border(s_, nxt)
         p1 = (centre(t_)[0] + a.target_at[0], centre(t_)[1] + a.target_at[1]) if any(a.target_at) else sbgnml.border(t_, prv)
         lay_curve(rf, [p0] + list(a.points) + [p1])
-        lines[c, a.line].append(rf.get(L + 'id'))
+        lines[c, a.line, a.weight].append(rf.get(L + 'id'))
     if left:
         report.say('left out', '%d lines not drawn: they carry no rule (to or from a compartment, or into a gate that leads '
                    'to none)' % left)

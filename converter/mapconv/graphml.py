@@ -144,7 +144,7 @@ def read(path):
         # a compartment's name: the first label with text
         l = next((l for l in labs if (l.text or '').strip()), None)
         border = gn.find('y:BorderStyle', NS)
-        line = ((border.get('color') if border is not None else None) or '#000000').upper()[:7]  # a compartment's outline
+        line = ((border.get('color') if border is not None else None) or '#000000').upper()[:7]  # its outline
 
         def small(q):  # a state variable's or unit's font size: its label's own text, else its icon's
             if (q.text or '').strip():
@@ -173,8 +173,9 @@ def read(path):
             labels=[(l.text or '').strip() for l in labs if not l.get('iconData')],
             parent=p.get('id') if p.tag.endswith('node') else None,
             fill=fills[0], grad=fills[1],
-            line=line if kind == 'Compartment' and line != '#000000' else None,
-            weight=float(border.get('width')) if kind == 'Compartment' and border is not None and border.get('width') else None,
+            line=line if line != '#000000' else None,
+            weight=(lambda w: w if kind == 'Compartment' or w != 1 else None)(float(border.get('width')))
+            if border is not None and border.get('width') else None,
             states=states(gn, res), units=us, unit_at=[at for _, at in ua], count=count(gn, us),
             label_at=(float(l.get('x')), float(l.get('y'))) if (kind == 'Compartment' or outline) and l is not None else None,
             data={names[x.get('key')]: x.text.strip() for x in n.findall('g:data', NS)
@@ -216,6 +217,8 @@ def read(path):
                         source_at=(float(yp.get('sx')), float(yp.get('sy'))),
                         target_at=(float(yp.get('tx')), float(yp.get('ty'))),
                         dashed=pl.find('y:LineStyle', NS).get('type') != 'line',
+                        line=(lambda c: c if c != '#000000' else None)((pl.find('y:LineStyle', NS).get('color') or '#000000').upper()[:7]),
+                        weight=(lambda w: w if w != 1 else None)(float(pl.find('y:LineStyle', NS).get('width') or 1)),
                         count=lab.text if lab is not None else None,
                         rounded=pl.find('y:BendStyle', NS) is not None and pl.find('y:BendStyle', NS).get('smoothed') == 'true',
                         curve=float(pl.get('straightness', '0.1')) if pl.tag == Y + 'QuadCurveEdge' else None))

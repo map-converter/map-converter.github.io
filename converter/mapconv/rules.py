@@ -20,7 +20,9 @@ REDUCED = ('stimulation', 'inhibition', 'modulation', 'trigger')  # allowed betw
 RED = '#FF0000'
 
 
-def problems(m):
+def problems(m, outside=None):
+    # outside, a list: the elements part of a compartment but drawn outside it go there, kept (CellDesigner places a
+    # species in a compartment by name, wherever it is drawn: 45 on ACSN's invasion map), not into the problems
     N, out = m.nodes, []
     ents = {i for i, d in N.items() if d.kind in CLASS}
     procs = {i for i, d in N.items() if d.kind in PROCESSES}
@@ -44,7 +46,8 @@ def problems(m):
             out.append((i, 'a simple chemical carries no state variable'))
         p = N[d.parent] if d.parent in N else None
         if p is not None and not p.outline and not inside(d.box, p.box):  # an oval's members come from the drawing
-            out.append((i, 'part of %s but drawn outside it' % (p.labels[0] if p.labels and p.labels[0] else p.kind)))
+            why = (i, 'part of %s but drawn outside it' % (p.labels[0] if p.labels and p.labels[0] else p.kind))
+            (outside if outside is not None and p.kind == 'Compartment' else out).append(why)
         if i in procs | ops:
             continue
         # the innermost group whose box holds this node on the drawing must be one it belongs to

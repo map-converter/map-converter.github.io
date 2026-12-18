@@ -103,9 +103,19 @@ def _outputs(path, standard=False):
                 m = graphml.read(path)
                 found = rules.problems(m)
                 problems = tuple(('problem', l) for l in rules.lines(m, found))  # they explain what the count check finds
+                outside = []  # for CellDesigner, which keeps them: what is drawn outside its compartment
+                found_cd = rules.problems(m, outside)
+                problems_cd = tuple(('problem', l) for l in rules.lines(m, found_cd))
         except Exception:
             return [Output('', '', lambda: rules.problems(graphml.read(path)))]  # made() says why
         read = lambda: rules.clean(graphml.read(path), found)  # a fresh copy for each file
+
+        def read_cd():
+            m = graphml.read(path)
+            if outside:
+                report.say('warning', '%d element(s) part of a compartment but drawn outside it, kept in it as CellDesigner '
+                           'allows: %s' % (len(outside), '; '.join(rules.lines(m, outside))))
+            return rules.clean(m, found_cd)
 
         def marked():
             with report.collect():
@@ -113,12 +123,15 @@ def _outputs(path, standard=False):
             for line in rules.lines(m, found):
                 report.say('problem', line)
             return rules.mark(path, found)
-        out = cds(read) + sbgn(read) + [sb(read), qual(read)] + \
+        cd_out = cds(read_cd)
+        for o in cd_out:
+            o.explain = problems_cd
+        out = sbgn(read) + [sb(read), qual(read)] + \
               [Output('-corrected.graphml', 'GraphML (corrected)', lambda: graphml.corrected(read()))] + \
               ([Output('-standard.graphml', 'GraphML (standard sizes)', lambda: graphml.write(style.standardise(read()), soft=True))] if standard else [])
         for o in out:
             o.explain = problems
-        return out + ([Output('-marked.graphml', 'GraphML (marked)', marked, red=True)] if found else [])
+        return cd_out + out + ([Output('-marked.graphml', 'GraphML (marked)', marked, red=True)] if found else [])
     if ext == 'xml':
         read = lambda: rules.joined(celldesigner.read(path))
         cd = lambda l: at_centres(aligned(read())) if l == 'straight' else aligned(read())

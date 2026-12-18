@@ -254,8 +254,12 @@ def write(diagram, ann, layout='straight'):
             # each member once (PKA reg:cAMP, not PKA reg:cAMP:cAMP)
             label[c] = ':'.join(dict.fromkeys(name_complex(m) if m in members else label[m] for m in members[c]))
         return label[c]
+    unnamed = [c for c in members if not label[c]]
     for c in members:
         name_complex(c)
+    if unnamed:  # its name is then the complex's own on the way back
+        report.say('changed', 'complex%s with no name named after %s members: %s' % (
+            'es' if len(unnamed) > 1 else '', 'their' if len(unnamed) > 1 else 'its', ', '.join(label[c] for c in unnamed)))
     # where every line, square and point goes (cd_layout.py), after the tidy moves (advanced)
     drawing = cd_layout.draw(diagram, ents, members, label, advanced, layout == 'drawn')
     if layout == 'advanced':
@@ -575,6 +579,9 @@ def write(diagram, ann, layout='straight'):
             for r in cat: sub(lc, 'catalyzed', reaction=r)
         miriam(an, spec(i), label[i], d.data)
 
+    def pen(e):  # a line's width and colour, as CellDesigner writes them (black and 1 where the map has none)
+        return {'width': str(float(e.weight or 1)), 'color': 'ff' + (e.line or '#000000')[1:].lower()}
+
     def typed(e, t):  # a dashed arc: CellDesigner's unknown type, or the type itself with a note
         if not e.dashed: return t
         if t not in UNKNOWN: report.say('left out', 'arc %s: dashed mark of %s dropped, written solid (CellDesigner has no unknown form)' % (e.id, t))
@@ -620,11 +627,11 @@ def write(diagram, ann, layout='straight'):
                     if at: sub(k, 'linkAnchor', position=at)
                     line(k, len(pts) + 1)
                     if pts: sub(k, 'editPoints', ' '.join('%s,%s' % q for q in pts))
-                    sub(k, 'line', width='1.0', color='ff000000', type='Curve' if curve else 'Straight')
+                    sub(k, 'line', **pen(e), type='Curve' if curve else 'Straight')
         line(x, len(g['ep']) + 1, rectangleIndex=g['k'])
         if g['ep']:
             sub(x, 'editPoints', ' '.join('%s,%s' % q for q in g['ep']))
-        sub(x, 'line', width='1.0', color='ff000000')
+        sub(x, 'line', **pen((ins + outs)[0]))
         if mods or gates:
             lm = sub(x, 'listOfModification')
             spot = drawing.spots(p, g, fl)
@@ -639,23 +646,24 @@ def write(diagram, ann, layout='straight'):
                 line(k, len(pts) + 1)
                 if at:  # as the PD map writes an anchored modifier
                     sub(sub(k, 'linkTarget', species=spec(m), alias='sa_' + sid(m)), 'linkAnchor', position=at)
-                sub(k, 'line', width='1.0', color='ff000000')
+                sub(k, 'line', **pen(e))
             # a gate (a CellDesigner file, mevalonate): one modification of type
             # BOOLEAN_LOGIC_GATE_* listing all inputs, the gate at editPoints (absolute; checked
             # through MINERVA), then one modification per input to the gate, centre (INACTIVE)
             for e in gates:
                 o = e.source; inp = gate_in[o]
                 gc = cen(o)
+                mt = typed(e, MOD[e.head])  # a dashed line out: the unknown type, here and on each input (reduced gates alike)
                 k = sub(lm, 'modification', type=GATE[' | '.join(N[o].labels).strip().upper()], modifiers=','.join(spec(m) for m in inp),
-                        aliases=','.join('sa_' + sid(m) for m in inp), modificationType=MOD[e.head],
+                        aliases=','.join('sa_' + sid(m) for m in inp), modificationType=mt,
                         targetLineIndex='-1,%d' % side_of(gc), editPoints='%s,%s' % gc)
                 line(k)
-                sub(k, 'line', width='1.0', color='ff000000')
+                sub(k, 'line', **pen(e))
                 for m in inp:
                     # as CellDesigner saves it: targetLineIndex -1,0, no linkTarget (mevalonate)
-                    k = sub(lm, 'modification', type=MOD[e.head], modifiers=spec(m), aliases='sa_' + sid(m), targetLineIndex='-1,0')
+                    k = sub(lm, 'modification', type=mt, modifiers=spec(m), aliases='sa_' + sid(m), targetLineIndex='-1,0')
                     line(k)
-                    sub(k, 'line', width='1.0', color='ff000000')
+                    sub(k, 'line', **pen(e))
         lr_ = etree.SubElement(rx, 'listOfReactants')
         for e in ins: ref(lr_, 'speciesReference', e.source, e.count)
         lp_ = etree.SubElement(rx, 'listOfProducts')
@@ -683,7 +691,7 @@ def write(diagram, ann, layout='straight'):
             line(x, len(pts) + 1)
             if pts:
                 sub(x, 'editPoints', ' '.join('%s,%s' % q for q in pts))
-            sub(x, 'line', width='1.0', color='ff000000')
+            sub(x, 'line', **pen(e))
             ref(etree.SubElement(rx, 'listOfReactants'), 'speciesReference', e.source)
             ref(etree.SubElement(rx, 'listOfProducts'), 'speciesReference', e.target)
         elif e.source in ents and e.target in ents:
@@ -710,14 +718,15 @@ def write(diagram, ann, layout='straight'):
             sub(sub(x, 'baseProducts'), 'baseProduct', species=spec(e.target), alias='sa_' + sid(e.target))
             sub(x, 'connectScheme', connectPolicy='direct')
             sub(x, 'editPoints', '%s,%s' % (gx, gy))
-            sub(x, 'line', width='1.0', color='ff000000')
+            sub(x, 'line', **pen(e))
             gm = sub(x, 'listOfGateMember')
+            mt = typed(e, GATE_ARC[e.head])
             g = sub(gm, 'GateMember', type=GATE[kind], aliases=','.join('sa_' + sid(m) for m in inp),
-                    modificationType=typed(e, GATE_ARC[e.head]), editPoints='%s,%s' % (gx, gy))
-            line(g); sub(g, 'line', width='1.0', color='ff000000')
+                    modificationType=mt, editPoints='%s,%s' % (gx, gy))
+            line(g); sub(g, 'line', **pen(e))
             for m in inp:
-                g = sub(gm, 'GateMember', type=UNKNOWN[GATE_ARC[e.head]] if e.dashed else GATE_ARC[e.head], aliases='sa_' + sid(m), targetLineIndex='-1,0')
-                line(g); sub(g, 'line', width='1.0', color='ff000000')
+                g = sub(gm, 'GateMember', type=mt, aliases='sa_' + sid(m), targetLineIndex='-1,0')
+                line(g); sub(g, 'line', **pen(e))
             lr_ = etree.SubElement(rx, 'listOfReactants')
             for m in inp:
                 ref(lr_, 'speciesReference', m)
@@ -977,8 +986,10 @@ def read(path):
     refs = lambda rx: from_references([li.get('{%s}resource' % ns['rdf']) for q in ('bq', 'bqm')
                                        for li in xs(rx, 's:annotation/rdf:RDF/rdf:Description/%s:isDescribedBy/rdf:Bag/rdf:li' % q)])
     unplaced = []  # references on a reaction drawn as an arc (no process to hold them)
+    starts = []  # (the first of a reaction's arcs, its extension): their colours and widths, below
     for rx in xs(r, 's:model/s:listOfReactions/s:reaction'):
         x = f(rx, 's:annotation/cd:extension')
+        starts.append((len(arcs), x))
         rid = rx.get('id') or rx.get('metaid')  # an id is required by SBML, but VMH's Recon2 has a reaction with only a metaid
         if x is None:  # added by another tool (COPASI) after CellDesigner: not in the drawing
             report.say('left out', 'reaction %s: not in the CellDesigner drawing, left out' % rid); continue
@@ -1021,7 +1032,13 @@ def read(path):
             three = [alias_of(e) for e in br + bp]
             O, X, Y = (cen(i) for i in three)
             u, v = pts[-1]
-            J = (O[0] + u * (X[0] - O[0]) + v * (Y[0] - O[0]), O[1] + u * (X[1] - O[1]) + v * (Y[1] - O[1]))
+            if len(set(three)) < 3:
+                # no frame (one species twice, as a complex both reactant and product): the point is absolute, where
+                # CellDesigner saved it (ACSN invasion map, a reaction of a complex with itself; read in the frame it
+                # put the process 240,000 px off the map)
+                J = (u, v)
+            else:
+                J = (O[0] + u * (X[0] - O[0]) + v * (Y[0] - O[0]), O[1] + u * (X[1] - O[1]) + v * (Y[1] - O[1]))
             n = [int(ep.get('num%d' % k, 0)) for k in range(3)]
             arm = [pts[sum(n[:k]):sum(n[:k + 1])] for k in range(3)]
             ends = [end(e) for e in br + bp]
@@ -1124,7 +1141,8 @@ def read(path):
                     if a_ in nodes:
                         arcs.append(Arc(id='%s_%s' % (op, a_), source=a_, target=op)); gate_inputs[(a_, m.get('modificationType'))] = arcs[-1]
                 arcs.append(Arc(id=op + '_out', source=op, target=rid, head=HEAD.get(m.get('modificationType'), 'stimulation'),
-                                points=[from_frame((gx, gy), T, q) for q in bends]))
+                                points=[from_frame((gx, gy), T, q) for q in bends],
+                                dashed=(m.get('modificationType') or '').startswith('UNKNOWN_')))
                 continue
             a_ = m.get('aliases')
             lt = f(m, 'cd:linkTarget')
@@ -1144,6 +1162,36 @@ def read(path):
                             dashed=t.startswith('UNKNOWN_')))
     if unplaced:
         report.say('left out', 'references of %d reactions drawn as arcs (no process glyph to hold them): %s' % (len(unplaced), ', '.join(unplaced)))
+    # each line's colour and width where not black and 1: the reaction's line for its main line, an added link's and a
+    # modifier's (a gate's for the gate and its inputs) their own (CellDesigner keeps one per line: 77 and 6 of its files
+    # in the corpus colour or widen some)
+    starts.append((len(arcs), None))
+    for (k0, x), (k1, _) in zip(starts, starts[1:]):
+        if x is None:
+            continue
+        main = f(x, 'cd:line')
+        own = {}  # (the line's other end, its type or None) -> its line element
+        for l in list(xs(x, 'cd:listOfReactantLinks/cd:reactantLink')) + list(xs(x, 'cd:listOfProductLinks/cd:productLink')):
+            own[(l.get('alias'), None)] = f(l, 'cd:line')
+        for m_ in xs(x, 'cd:listOfModification/cd:modification'):
+            t = m_.get('type') or ''
+            if t.startswith('BOOLEAN_LOGIC_GATE'):
+                own[('gate', m_.get('modificationType'))] = f(m_, 'cd:line')
+            else:
+                own.setdefault((m_.get('aliases'), t.lower()), f(m_, 'cd:line'))
+        for a in arcs[k0:k1]:
+            if '_gate' in a.id:
+                ln = next((v for (w, _), v in own.items() if w == 'gate'), main)
+            elif a.head not in (None, 'production') and a.id.count('_') >= 2:
+                ln = own.get(tuple(a.id.split('_', 1)[1].rsplit('_', 1)), main)
+            else:
+                ln = own.get((a.target if a.head == 'production' else a.source, None), main)
+            if ln is None:
+                continue
+            c = (ln.get('color') or 'ff000000')[-6:].upper()
+            a.line = '#' + c if c != '000000' else None
+            w = float(ln.get('width') or 1)
+            a.weight = w if w != 1 else None
     # an end at a receptor's anchor inside its box (its top's dip, its bottom's point): out to the box's edge along the
     # arc, as the viewer draws it on the plain macromolecule (cdrender whole), so no other tool draws it inside the glyph;
     # the bends stay where the anchor put them

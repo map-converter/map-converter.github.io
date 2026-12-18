@@ -202,8 +202,10 @@ def write(diagram, newt=False, af=None):
     # An arc comes in from its last bend (glycogen: IRS1 from the left, through a bend below)
     ports = {}
     for p in hubs:
-        ins = [pts[-1] if pts else centre(N[s]) for _, c, s, t, pts, *_ in arcs if t == p and c in ('consumption', 'logic arc')]
-        outs = [pts[0] if pts else centre(N[t]) for _, c, s, t, pts, *_ in arcs if s == p and (c == 'production' or p in ops)]
+        # (a curve's points shape its bend, not where its line comes from: its entity's centre, as a straight line's;
+        # CellDesigner's Curve links turned two processes of the PD map's Glycolysis level)
+        ins = [pts[-1] if pts and a.curve is None else centre(N[s]) for a, c, s, t, pts, *_ in arcs if t == p and c in ('consumption', 'logic arc')]
+        outs = [pts[0] if pts and a.curve is None else centre(N[t]) for a, c, s, t, pts, *_ in arcs if s == p and (c == 'production' or p in ops)]
         (cx, cy), w, h = centre(N[p]), N[p].box[2], N[p].box[3]
         # a port the map gives (an arc's end more than 0.5 px outside the glyph's box: read from SBGN-ML)
         # is kept, the other one mirrored through the centre; both in one place (a file's slip): neither.
@@ -352,6 +354,10 @@ def write(diagram, newt=False, af=None):
             # compartment, which the spec lets take any shape; Newt draws every compartment its own way)
             x_ = g.find(S + 'extension')
             etree.SubElement(x_ if x_ is not None else etree.SubElement(g, S + 'extension'), '{%s}drawing' % DRAWING, {'shape': 'ellipse'}, nsmap={None: DRAWING})
+        if d.dashed and d.kind in CLASS and d.kind != 'Compartment':  # hypothetical (CellDesigner's, a dashed border in
+            # yEd): SBGN has none, so its mark in the glyph's extension keeps it apart from the real entity
+            x_ = g.find(S + 'extension')
+            etree.SubElement(x_ if x_ is not None else etree.SubElement(g, S + 'extension'), '{%s}drawing' % DRAWING, {'hypothetical': 'true'}, nsmap={None: DRAWING})
         name = '' if d.kind in PROCESSES or not d.labels else d.labels[0]  # a second label is a unit (N:2)
         if d.kind != 'Operator' and name:
             lab = etree.SubElement(g, S + 'label', text=name)
@@ -863,6 +869,8 @@ def read(path, which=0):
                                     c.get('class') in ('state variable', 'unit of information')), None),
                         small_weight=next((weight[c.get('id')] for c in g.findall(S + 'glyph') if c.get('id') in weight and
                                            c.get('class') in ('state variable', 'unit of information') and weight[c.get('id')] != 1), None))
+        drawn = [x for c in own if etree.QName(c).localname == 'extension' for x in c.findall('{%s}drawing' % DRAWING)]
+        nodes[i].dashed = any(x.get('hypothetical') == 'true' for x in drawn)  # hypothetical, as this writer keeps it
         if kind == 'Compartment':  # an oval: the drawing's shape in the glyph's own extension
             nodes[i].oval = any(x.get('shape') == 'ellipse' for c in own if etree.QName(c).localname == 'extension' for x in c.findall('{%s}drawing' % DRAWING))
         if kind == 'Tag':  # SBGN-ML's orientation, horizontal (its default) pointing right

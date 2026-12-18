@@ -28,7 +28,7 @@ def of_node(p, links=False):
     # (family, [urn]) of one node's properties, None without any
     if p.get('Member annotation'):
         return True, [u for m in json.loads(p['Member annotation']) for u in miriam(dict(m['props']))]
-    if p.get('ChEBI') or p.get('HGNC symbol'):
+    if any(p.get(k) for k in ('ChEBI', 'HGNC symbol', 'HGNC', 'UniProt')):  # any one names the entity (UniProt alone: Newt)
         return False, miriam(p)
     if links:
         for pat, urns in LINK:

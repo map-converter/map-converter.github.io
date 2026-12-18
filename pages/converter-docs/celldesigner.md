@@ -96,6 +96,10 @@ CellDesigner, so `diff` against a returned file shows only real changes.
 - Reaction edit points: frame with origin = reactant port, x axis =
   product port - reactant port, y axis = x axis turned 90 degrees (screen
   coordinates). The process glyph sits mid-segment `rectangleIndex`.
+- Line colour and width: one `<line width color>` per line, the reaction's for its main line (and a reduced
+  reaction's one line), an added link's, a modification's and a gate's their own (the gate's for its inputs too); read
+  into each arc and written from it (ARGB, the alpha written ff). 77 CellDesigner files of the corpus colour lines,
+  6 widen them.
 - A reaction typed by its line (reduced notation: `REDUCED_PHYSICAL_STIMULATION`, `NEGATIVE_INFLUENCE`, ...): the
   same frame, from the base reactant's port to the base product's (the centre where no `linkAnchor`), one
   `lineDirection` per segment. CellDesigner's own files bend such lines (374 of 790 in the COVID-19 and Estrogen maps)
