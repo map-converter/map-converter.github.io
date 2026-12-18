@@ -11,6 +11,13 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-18
+
+- CellDesigner: a reaction that has no CellDesigner drawing of its own, as when a modelling tool added it to the file
+  after CellDesigner, is left out and said, where before the whole file could not be read. The rest of the map is read
+  as before.
+
+
 ## 2026-12-17
 
 - SBGN-ML: a state variable or unit of information keeps the size the file gives it, where before every state variable
