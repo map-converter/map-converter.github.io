@@ -457,7 +457,8 @@ def draw(diagram, ents, members, label, advanced, held=False):
                     sq, ep, k = hold(d, True)
         if not twin:  # twins: quarter points chosen for the pair, not from the input's ports
             placed_at((p, 'r'), r_, ra, A, ins[0].source_at, run[1]); placed_at((p, 'q'), q_, qa, B, outs[0].target_at, run[-2])
-        return dict(r=r_, q=q_, ra=ra, qa=qa, A=A, B=B, ep=ep, k=k, sq=sq, f=f)
+        t = tee(p, fl, False)  # a three-arm reaction: its square at the process, along the single arm
+        return dict(r=r_, q=q_, ra=ra, qa=qa, A=A, B=B, ep=ep, k=k, sq=cen(p) if t else sq, f=t['f'] if t else f)
 
     def side(g, pt):  # the side of the square facing a point: 2 left of the flow, 3 right
         f, sq = g['f'], g['sq']
@@ -724,15 +725,15 @@ def draw(diagram, ents, members, label, advanced, held=False):
             return None, None, []
         return sa, ta, [to_frame(S, T, q) for q in run[1:-1]]
 
-    def tee(p, ins, outs):
+    def tee(p, fl, say=True):
         # an association (two reactants, one product) or a dissociation (one reactant, two products) as CellDesigner's
         # own three-arm reaction: the arms meet at a point, its last edit point in the frame of the three species (origin
         # the first, axes to the other two; absolute when one species is there twice), and CellDesigner draws the
         # square midway on the single arm (tShapeIndex 0, no bends), so the point is put where the square lands on the
         # map's process, the other arms meeting behind it as SBGN draws them; read back by read() (a branched
-        # reaction, celldesigner.py). None: no such form (another count, the three in one line)
-        cls = N[p].data.get('SBGN class')
-        if (cls, len(ins), len(outs)) not in (('association', 2, 1), ('dissociation', 1, 2)):
+        # reaction, celldesigner.py). None: no such form (another count, reversible, the three in one line); say: why
+        ins, outs, reversible, cls = fl[0], fl[1], fl[4], N[p].data.get('SBGN class')
+        if reversible or (cls, len(ins), len(outs)) not in (('association', 2, 1), ('dissociation', 1, 2)):
             return None
         three = [e.source for e in ins] + [e.target for e in outs]
         assoc, sq = cls == 'association', cen(p)
@@ -741,14 +742,14 @@ def draw(diagram, ents, members, label, advanced, held=False):
         J = (2 * sq[0] - R[0], 2 * sq[1] - R[1])
         L = math.hypot(sq[0] - R[0], sq[1] - R[1])
         if L < 1:
-            report.say('left out', 'process %s: %s on its species, written as a state transition' % (p, cls))
+            say and report.say('left out', 'process %s: %s on its species, written as a state transition' % (p, cls))
             return None
         O, X, Y = (cen(i) for i in three)
         det = (X[0] - O[0]) * (Y[1] - O[1]) - (X[1] - O[1]) * (Y[0] - O[0])
         if len(set(three)) < 3:
             at = J
         elif abs(det) < 1e-6:
-            report.say('left out', 'process %s: %s of species in one line, written as a state transition (no frame for '
+            say and report.say('left out', 'process %s: %s of species in one line, written as a state transition (no frame for '
                        'CellDesigner\'s three arms)' % (p, cls))
             return None
         else:

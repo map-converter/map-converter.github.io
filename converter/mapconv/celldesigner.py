@@ -626,9 +626,7 @@ def write(diagram, ann, layout='straight'):
         ins, outs, mods, gates, reversible, c = fl
         g = drawing.geometry(p, fl)
         r_, q_, ra, qa, A, B, sq, f = (g[k] for k in ('r', 'q', 'ra', 'qa', 'A', 'B', 'sq', 'f'))
-        tee = not reversible and drawing.tee(p, ins, outs)
-        if tee:  # its square at the process, along the single arm, where CellDesigner draws it: the modifiers' ends follow
-            g = dict(g, sq=cen(p), f=tee['f'])
+        tee = drawing.tee(p, fl)  # an association or dissociation in CellDesigner's three arms (g's square already there)
         side_of = lambda pt: drawing.side(g, pt)
         rx = etree.SubElement(lr, 'reaction', metaid='re_' + sid(p), id='re_' + sid(p))
         if not reversible: rx.set('reversible', 'false')  # true is the SBML default; CellDesigner then leaves it out

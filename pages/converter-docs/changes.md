@@ -16,7 +16,8 @@ Changes inside the code that leave every file the same are listed only when they
 - CellDesigner: an association (two reactants, one product) or a dissociation (one reactant, two products) is
   written as CellDesigner's own HETERODIMER_ASSOCIATION or DISSOCIATION, three arms meeting at a point, the process
   where the map has it; before, it became a state transition with an added link and lost its type on the way back.
-  Bends of its lines beyond the meeting point are dropped and said.
+  Bends of its lines beyond the meeting point are dropped and said; in the advanced layout its modifiers line up with
+  that process.
 - CellDesigner: what a CellDesigner file has no place for is said, one line per kind: clone markers, Activity
   Flow activities (written as their entities), gradient fills (written as their middle colour), label colours and bold,
   species' outline colours and widths. Before, they were dropped with no message.
