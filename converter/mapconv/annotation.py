@@ -170,25 +170,31 @@ def notes(p, undrawn=(), drawn=()):
         ptm = ' '.join((dict(m['props']).get('PTM') or '').split())
         if ptm:
             lines.append('%s: %s' % (m['symbol'], ptm))
-    return lines
+    return lines + [l for l in (p.get('Notes') or '').splitlines() if l not in lines]  # the free text last, as read
 
 
 def from_notes(text, p):
-    # inverse of notes(): the properties with the family's name, its members' sites and the units not drawn
+    # inverse of notes(): the properties with the family's name, its members' sites and the units not drawn; every
+    # other line (a person's free text, url:, Synonyms:, a database's blocks) into the property Notes, as read
     members = json.loads(p.get('Member annotation') or '[]')
-    out = dict(p)
+    out, free = dict(p), []
     for line in (text or '').splitlines():
         k, _, v = line.strip().partition(': ')
         if k == 'Family' and v:
             out['Family'] = v
-        if k == 'PTM' and v and all(re.fullmatch(r'[^@\s]*@\S+', x) for x in v.split()):  # sites only, not free text
+        elif k == 'PTM' and v and all(re.fullmatch(r'[^@\s]*@\S+', x) for x in v.split()):  # sites only, not free text
             out['PTM'] = '\n'.join(dict.fromkeys((out.get('PTM') or '').split() + v.split()))
-        if k == 'Unit of information' and v:
+        elif k == 'Unit of information' and v:
             out['Unit of information'] = '\n'.join(units(out) + [u.strip() for u in v.split('; ') if u.strip()])
-        for m in members:
-            if m['symbol'] == k and v:
-                m['props'] = [x for x in m['props'] if x[0] != 'PTM'] + [['PTM', v]]
-                out['Member annotation'] = json.dumps(members, ensure_ascii=False)
+        elif v and any(m['symbol'] == k for m in members):
+            members = [dict(m, props=[x for x in m['props'] if x[0] != 'PTM'] + [['PTM', v]]) if m['symbol'] == k else m
+                       for m in members]
+            out['Member annotation'] = json.dumps(members, ensure_ascii=False)
+        elif line.strip() and not (k == 'SBGN class' and v in PHENOTYPE_CLASSES) and not line.strip().startswith(DRAWN):
+            free.append(line.strip())  # (those two are the writers' own lines, read by the readers)
+    if free:  # as read, repeated lines kept; only a text already held is not added twice
+        held, text = out.get('Notes'), '\n'.join(free)
+        out['Notes'] = held if held == text else '\n'.join(filter(None, [held, text]))
     return out
 
 

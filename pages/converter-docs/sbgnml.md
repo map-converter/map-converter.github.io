@@ -182,7 +182,9 @@ each message list naming the map ("map 2 of 3 in the file (id)"). Test: `tests/s
   below); written to SBGN-ML, each terminal goes into its submap's glyph with its orientation, a line between an
   entity and a tag as an equivalence arc from the entity. CellDesigner and SBML core have no tag: tags, terminals and
   their arcs are left out there, said once (`graphml.without_tags`).
-- Left out and printed: what the maps do not draw (annotation glyphs, clone markers), and arcs of other classes. Association and dissociation are read as the
+- Clone markers: read and written, their label with them (the node properties SBGN clone and SBGN clone label);
+  CellDesigner has none, so they are left out there and said.
+- Left out and printed: what the maps do not draw (annotation glyphs), and arcs of other classes. Association and dissociation are read as the
   generic process (MINERVA, Newt).
 - Perturbing agent, submap and phenotype: CellDesigner has one glyph for all three (PHENOTYPE). In GraphML each has
   yEd's own glyph: yEd's PerturbingAgent and Submap are read as the phenotype with the node property SBGN class
@@ -258,7 +260,9 @@ The files for Newt of every Atlas map, and the way back as GraphML for yEd, are 
 
 A glyph's `<notes>` (XHTML body) carries the family name and the members' sites, the same lines as in
 CellDesigner (docs/CELLDESIGNER.md, Notes), and the entity's own sites that no state variable holds (`PTM: ...`); read
-back into Family, Member annotation and PTM.
+back into Family, Member annotation and PTM. Every other line (a person's free text, `url:`, `Synonyms:`, a database's
+blocks) is read into the GraphML property Notes, as read, and written back after those lines; a line break (`<br/>`) or a
+paragraph ends a line.
 An arc drawn dashed (CellDesigner's unknown catalysis, inhibition and the other unknown types; SBGN PD has
 no unknown arc) carries the note "Unknown (a dashed arc)" and is read back dashed.
 
@@ -281,7 +285,8 @@ doi:10.1515/jib-2025-0018; source github.com/sbgn/process-descriptions, commit 1
   association, truncation), units of information on compartments.
 - SBGN PD 2.1 (changes from 2.0: wording of must and should, a state variable with only a name, a unit
   of information rule, connectivity table, empty set without clone marker): duplicated entity pool
-  nodes are allowed only with a clone marker (Duplication rules), which the converter's SBGN-ML does not write
+  nodes are allowed only with a clone marker (Duplication rules), which the converter's SBGN-ML writes only where the
+  input has one, never adding it
   (287 entities drawn more than once on the 28 reference GraphML maps; tools
   add them automatically, and if the converter ever writes them, it does so automatically, never as an
   option); the rule that a state variable

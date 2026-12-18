@@ -21,8 +21,9 @@ are BOOLEAN_LOGIC_GATE reactions (inputs as base reactants, the gate at the edit
 absolute; GateMember list) both ways; CellDesigner has no gate feeding a gate. Inhibition
 between entities: NEGATIVE_INFLUENCE (forward); modulation and trigger between entities:
 REDUCED_MODULATION, REDUCED_TRIGGER (forward, so they come back as they went). From a
-gate only stimulation and inhibition (a CellDesigner file with a gate's trigger would settle more). Not yet: binding regions and gene/RNA regions
-(see Species), edit points of added reactant/product links (drawn straight), closeup compartments.
+gate only stimulation and inhibition (a CellDesigner file with a gate's trigger would settle more). Not read: binding regions and gene/RNA regions
+(see Species), an ion channel's open or closed beyond the activity flag, edit points of added reactant/product links
+(drawn straight), closeup compartments (left out and said).
 Checked against small test files saved in CellDesigner: a reversible reaction is marked only by
 leaving out reversible="false" (both ways); yEd draws an omitted or uncertain process
 as its Process labelled \\ or ? (no glyph of its own; read and written so, CellDesigner
@@ -52,7 +53,7 @@ are those of the yEd SBGN palette (`model.py` kinds).
 |---|---|---|
 | PROTEIN, generic | macromolecule | Macromolecule |
 | PROTEIN, receptor | macromolecule + unit of information "receptor" | **Macromolecule** |
-| PROTEIN, ion channel | macromolecule + unit "ion channel", state variable "open"/"closed" (CellDesigner active/inactive) | **Macromolecule + state variable "open"/"closed"** |
+| PROTEIN, ion channel | macromolecule + unit "ion channel", state variable "open"/"closed" (CellDesigner active/inactive) | **Macromolecule**; an open channel (CellDesigner's activity flag) with the state variable "active", as any active species |
 | PROTEIN, truncated | macromolecule + unit "truncated" | **Macromolecule** |
 | GENE | nucleic acid feature | NucleicAcidFeature + unit "ct:gene" (the maps' form) |
 | RNA | nucleic acid feature + unit "RNA" | NucleicAcidFeature + unit "ct:mRNA" (the maps' form) |
@@ -68,8 +69,8 @@ are those of the yEd SBGN palette (`model.py` kinds).
 | hypothetical species (dashed border) | | **the glyph with a dashed border**, and a warning |
 | active species (dotted outer border, "activated") | | **state variable "active"** |
 | complex in brief view (members hidden) | complex | Complex with its members (from the species), drawn as in usual view |
-| PROTEIN residue, binding region | state variable / unit | residue: state variable; **binding region: unit of information with its name** |
-| GENE/RNA regions: modification site, coding region, regulatory region, transcription starting site | | modification site: state variable; **others: unit of information with the name** |
+| PROTEIN residue, binding region | state variable / unit | residue: state variable; **binding region: not read** |
+| GENE/RNA regions: modification site, coding region, regulatory region, transcription starting site | | **not read** |
 
 ## States and units
 
@@ -145,7 +146,7 @@ segments level or upright, as CellDesigner draws them, against 15 with such a fr
 | CellDesigner | rule |
 |---|---|
 | compartment alias (SQUARE, OVAL) | yEd group node with the name; outline in the paint, fill the band's colour, the paint at alpha 63 over white |
-| closeup compartments (SQUARE_CLOSEUP_*: a border line, no box) | a warning; drawn as a box to the map's edge | 
+| closeup compartments (SQUARE_CLOSEUP_*: a border line, no box) | **left out**, said | 
 | alias bounds | node box (metabolite circles back to the yEd size, centre kept, and an ellipse this converter widened for a name back to its circle; multimers shrink 6 per unit beyond 2: inverse of the forward rules) |
 | reaction | Process 18 x 18 (the maps' size) where CellDesigner draws the process glyph: midway on the main line's segment `rectangleIndex` |
 | edit points of a reaction or modifier | yEd bends (sharp, as CellDesigner draws them; within 3 px of one line aligned on it), from the edit point frame (inverse of `cd_layout.to_frame`); a modifier's frame ends at the point of the process glyph `targetLineIndex` names (side middle, 5 px beside the centre, or corner) |
@@ -187,7 +188,8 @@ only to check against.
 - A truncated protein (a fragment such as CDK5R1 (p25)) is another entity than its full protein, though both carry
   one identifier: it gets the unit not drawn "truncated" (the node property Unit of information, a notes line in
   SBGN-ML and CellDesigner), so it is never merged with the full protein.
-- Ion channel open/closed: a state variable, as in cd2sbgnml.
+- Ion channel open or closed: CellDesigner keeps it as the alias's activity flag, read as for any species: an open
+  channel gets the state variable "active", a closed one none (cd2sbgnml writes "open" or "closed").
 - ION: simple chemical. DRUG: a simple chemical with a white fill when the file gives it a compound database's
   identifier (ChEBI, PubChem compound, KEGG compound, DrugBank), else an unspecified entity, as a mixture, a class of
   drugs or a peptide is not one molecule; read from the file alone (cd2sbgnml adds a "drug" unit).
@@ -200,8 +202,8 @@ only to check against.
   stimulation), not drawn through an added omitted process and not left out.
 - Hypothetical species (dashed border in CellDesigner): dashed border in yEd, and a warning.
 - Active species ("activated", dotted outer border): a state variable "active", as the maps mark activity.
-- Protein binding regions and gene/RNA regions (coding, regulatory, transcription starting site): units
-  of information with the region's name. Modification sites become state variables in any case.
+- Protein binding regions and gene/RNA regions (coding, regulatory, transcription starting site): not read, so they
+  do not reach SBGN-ML, GraphML or SBML (cd2sbgnml writes them as units of information with the region's name).
 
 ## Known faults, not fixed yet
 

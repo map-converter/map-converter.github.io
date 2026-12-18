@@ -13,6 +13,18 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-18
 
+- CellDesigner: an association (two reactants, one product) or a dissociation (one reactant, two products) is
+  written as CellDesigner's own HETERODIMER_ASSOCIATION or DISSOCIATION, three arms meeting at a point, the process
+  where the map has it; before, it became a state transition with an added link and lost its type on the way back.
+  Bends of its lines beyond the meeting point are dropped and said.
+- CellDesigner: what a CellDesigner file has no place for is said, one line per kind: clone markers, Activity
+  Flow activities (written as their entities), gradient fills (written as their middle colour), label colours and bold,
+  species' outline colours and widths. Before, they were dropped with no message.
+- CellDesigner, SBGN-ML, GraphML and SBML: a species' free-text notes (a person's text, url:, Synonyms:, a
+  database's lines) are kept every way, in the GraphML property Notes, where before every line the converter does not
+  read itself was dropped (AsthmaMap's eicosanoid map: 143 species' notes).
+- CellDesigner: an antisense RNA (a nucleic acid feature with the unit ct:asRNA) is written as CellDesigner's
+  antisense RNA, where before it became an RNA; CellDesigner's own antisense RNAs already read as ct:asRNA.
 - CellDesigner: line colours and widths are read and written, where before every line was read black and written
   black at width 1 (ACSN's invasion map: 136 red and green lines and 805 grey ones kept through SBGN-ML and GraphML).
 - GraphML to CellDesigner: an element part of a compartment but drawn outside it is kept, with a warning naming it,

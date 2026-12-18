@@ -558,7 +558,16 @@ top left kept. Nothing else changes (the published files are edited by hand).
 - CellDesigner offers more classes and reaction types than SBGN; the converter uses only
   the SBGN ones. Reactions: STATE_TRANSITION (also across compartments, e.g.
   cholesterol cytoplasm -> mitochondria; no TRANSPORT), REDUCED_PHYSICAL_STIMULATION
-  for arcs without a process. No ION: every metabolite is SIMPLE_MOLECULE
+  for arcs without a process, HETERODIMER_ASSOCIATION and DISSOCIATION for SBGN's association (two reactants, one
+  product) and dissociation (one reactant, two products): three arms to the species' centres meeting at a point, the
+  point (the edit point, in the frame of the three species) put so that CellDesigner draws the process midway on the
+  single arm where the map has it, the arms straight (num0, num1, num2 0, tShapeIndex 0, as most of CellDesigner's own
+  files), a modifier on the single arm (targetLineIndex 2,n for an association, 0,n for a dissociation). Bends beyond
+  the meeting point are dropped and said; an association of three reactants stays a state transition.
+- Curves: CellDesigner's line type Curve exists for added reactant and product links only, and is written for them. A
+  curved main line of a process goes as a polygon along the curve, an edit point every 15 degrees of its turn, in the
+  layouts that keep bends (straight in the straight layout); a curved modifier or line between entities keeps its
+  points as bend points. No message: the line keeps its course. No ION: every metabolite is SIMPLE_MOLECULE
   (SBGN has only simple chemical); an ION in a file is an error to fix. The
   converter writes none of the others (atlas set checked: classes PROTEIN,
   COMPLEX, SIMPLE_MOLECULE, GENE, RNA, PHENOTYPE, DEGRADED only).
@@ -577,6 +586,11 @@ top left kept. Nothing else changes (the published files are edited by hand).
   "/"; none in the current maps). The converter does this for all of them;
   XML values for H, * and ?: "protonated", "don't care", "unknown" (checked
   through MINERVA, which shows H, *, ? and rejects other spellings).
+- What a CellDesigner file has no place for is dropped and said, one line per kind: clone markers, Activity Flow
+  activities (written as their entities), gradient fills (written as their middle colour), label colours and bold
+  (`celldesigner:font` holds a size only), a species' outline colour, and its outline width (written 1).
+- Antisense RNA: a nucleic acid feature with the unit `ct:asRNA` is CellDesigner's ANTISENSE_RNA (`listOfAntisenseRNAs`,
+  `antisensernaReference`), read back with that unit; `ct:mRNA` (or another `ct:...RNA`) an RNA, otherwise a gene.
 
 ## Reversible processes with several arcs; free-text-only proteins
 
@@ -769,6 +783,11 @@ CellDesigner's one unit per alias (ct:, or N:x, which is not free text and takes
 CellDesigner's save of a TLR9 test (`tests/celldesigner/tlr9-units-in-notes-v01.xml`) kept every line of a species' SBML
 note but only the first line of a complex member's note: "trimmed", on a second line, was lost on both members.
 The family lines above may be cut the same way on a complex member (not yet seen in a file).
+
+Free text: every other line of a species' notes (a person's text, AsthmaMap's `Name:`, `Synonyms:` and `RecName:`
+lines, ACSN's `Identifiers_begin:` blocks) is read into the GraphML property Notes, each line trimmed, and written back
+after the lines above, so it goes through SBGN-ML, GraphML and SBML too. On a complex member it is cut to its first
+line by CellDesigner's own save, as the units were.
 
 ## A species' location without a drawn compartment
 

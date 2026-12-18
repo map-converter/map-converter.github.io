@@ -550,8 +550,14 @@ def sideways(d, tip, q):
     return n > 0 and (ux * vx + uy * vy) / n < math.sqrt(0.5)
 
 
-def text_of(el):  # an element's notes as plain text
-    return ''.join(nt.itertext()) if (nt := el.find(S + 'notes')) is not None else ''
+def text_of(el):  # an element's notes as plain text, a line break (br) or a paragraph ending its line
+    nt = el.find(S + 'notes')
+    if nt is None:
+        return ''
+    nt = copy.deepcopy(nt)
+    for e in nt.iter('{%s}br' % XH, '{%s}p' % XH, '{%s}div' % XH, '{%s}li' % XH):
+        e.text, e.tail = '\n' + (e.text or ''), '\n' + (e.tail or '')
+    return ''.join(nt.itertext())
 
 
 # --- reading SBGN-ML (and Newt's .nwt) into the map model (docs/SBGNML.md, The way back)

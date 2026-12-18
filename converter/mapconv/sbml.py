@@ -686,6 +686,8 @@ def write(diagram):
                     (['multimer: %d units' % d.count] if d.count > 1 else []) + (['hypothetical'] if d.dashed else [])
             if notes:
                 lost.append(label(d))
+            notes += '\n'.join(dict.fromkeys(N[g].data['Notes'] for g in e.glyphs if N[g].data.get('Notes'))).splitlines()  # its glyphs' free text, as read
+            if notes:
                 body = etree.SubElement(etree.SubElement(el, 'notes'), '{%s}body' % sbgnml.XH, nsmap={None: sbgnml.XH})
                 for line in notes:
                     etree.SubElement(body, '{%s}p' % sbgnml.XH).text = line

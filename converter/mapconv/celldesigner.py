@@ -121,6 +121,12 @@ def plain_name(s):  # inverse of cd_name: _space_, _alpha_ back to text, _br_ a 
     return s
 
 
+# CellDesigner's nucleic acids, as CellDesigner 4.4 saves them: the id prefix written, its list and the list's element,
+# the species' reference to it
+NUCL = {'GENE': ('g_', 'listOfGenes', 'gene', 'geneReference'), 'RNA': ('r_', 'listOfRNAs', 'RNA', 'rnaReference'),
+        'ANTISENSE_RNA': ('a_', 'listOfAntisenseRNAs', 'AntisenseRNA', 'antisensernaReference')}
+
+
 def units_of_information(d):
     # the units of information other than the multimer count (that becomes homodimer N)
     return [u for u in d.units if not re.fullmatch(r'N:\d+', u)]
@@ -142,9 +148,14 @@ def cd_info(u):
 
 
 def cd_class(d):
-    # a nucleic acid feature is an RNA when it carries ct:mRNA (or another ct:...RNA), else a gene
-    if d.kind == 'NucleicAcidFeature' and any(u.startswith('ct:') and u.lower().endswith('rna') for u in units_of_information(d)):
-        return 'RNA'
+    # a nucleic acid feature is an antisense RNA when it carries ct:asRNA (CellDesigner's own kind, as its reader reads
+    # it), an RNA when it carries ct:mRNA (or another ct:...RNA), else a gene
+    if d.kind == 'NucleicAcidFeature':
+        ct = [u[3:].lower() for u in units_of_information(d) if u.startswith('ct:')]
+        if 'asrna' in ct:
+            return 'ANTISENSE_RNA'
+        if any(u.endswith('rna') for u in ct):
+            return 'RNA'
     return CLASS[d.kind]
 
 
@@ -290,10 +301,10 @@ def write(diagram, ann, layout='straight'):
     for i in sv:
         if label[i] in free: sv[i] = []
     cls = {i: cd_class(d) for i, d in ents.items()}
-    nucl = {'GENE': {}, 'RNA': {}}  # one gene / RNA per label, as one protein per label
+    nucl = {'GENE': {}, 'RNA': {}, 'ANTISENSE_RNA': {}}  # one gene / RNA / antisense RNA per label, as one protein per label
     for i in sorted(ents, key=lambda i: [int(x) for x in re.findall(r'\d+', i)]):
         if cls[i] in nucl:
-            nucl[cls[i]].setdefault(label[i], ('g_' if cls[i] == 'GENE' else 'r_') + sid(i))
+            nucl[cls[i]].setdefault(label[i], NUCL[cls[i]][0] + sid(i))
     prot, res_of = {}, {}
     for i in sorted((i for i in sv if ents[i].kind == 'Macromolecule'), key=lambda i: [int(x) for x in re.findall(r'\d+', i)]):
         pid = prot.setdefault(label[i], 'pr_' + sid(i))
@@ -431,11 +442,10 @@ def write(diagram, ann, layout='straight'):
             lr = sub(p, 'listOfModificationResidues')
             for s in res_of[pid]:
                 sub(lr, 'modificationResidue', angle=s['angle'], id=s['id'], side='none')
-    lg = sub(ext, 'listOfGenes')
-    for lab, gid in nucl['GENE'].items(): sub(lg, 'gene', id=gid, name=cd_name(lab), type='GENE')
-    lrn = sub(ext, 'listOfRNAs')
-    for lab, rid in nucl['RNA'].items(): sub(lrn, 'RNA', id=rid, name=cd_name(lab), type='RNA')
-    for tag in ('listOfAntisenseRNAs', 'listOfLayers', 'listOfBlockDiagrams'):
+    for c, (_, lst, tag, _) in NUCL.items():
+        ln = sub(ext, lst)
+        for lab, nid in nucl[c].items(): sub(ln, tag, id=nid, name=cd_name(lab), type=c)
+    for tag in ('listOfLayers', 'listOfBlockDiagrams'):
         sub(ext, tag)
     # the default units; without them CellDesigner warns when it opens the file
     units = etree.SubElement(model, 'listOfUnitDefinitions')
@@ -520,7 +530,7 @@ def write(diagram, ann, layout='straight'):
         if d.kind == 'Macromolecule':
             sub(si, 'proteinReference', prot[label[i]])
         elif cls[i] in nucl:
-            sub(si, 'geneReference' if cls[i] == 'GENE' else 'rnaReference', nucl[cls[i]][label[i]])
+            sub(si, NUCL[cls[i]][3], nucl[cls[i]][label[i]])
         n = mult[i]
         if n > 1 or sv.get(i) or i in struct:
             st = sub(si, 'state')
@@ -538,7 +548,10 @@ def write(diagram, ann, layout='straight'):
     def facts(d, i):   # the note lines; a phenotype standing for a submap or a perturbing agent says so first
         c = 'submap' if d.kind == 'Submap' else d.data.get('SBGN class') if d.kind == 'Phenotype' else None
         c = 'perturbing agent' if c == 'perturbation' else c   # Activity Flow's perturbation: PD's perturbing agent
-        return (['SBGN class: ' + c] if c in PHENOTYPE_CLASSES else []) + notes(d.data, ptm(i), kept_units.get(i, ()))
+        # the free text of every glyph of the species, as CellDesigner keeps one note a species
+        texts = dict.fromkeys(N[j].data['Notes'] for j in glyphs.get(i, [i]) if N[j].data.get('Notes'))
+        data = dict(d.data, Notes='\n'.join(texts)) if texts else d.data
+        return (['SBGN class: ' + c] if c in PHENOTYPE_CLASSES else []) + notes(data, ptm(i), kept_units.get(i, ()))
 
     def ptm(i):   # every site of the entity, its circles' first (value@site), then the property PTM's: the notes' line PTM:
         return list(dict.fromkeys([t for t, _ in sv.get(i, ()) if t.partition('@')[2]] + (ents[i].data.get('PTM') or '').split()))
@@ -586,6 +599,13 @@ def write(diagram, ann, layout='straight'):
         if not e.dashed: return t
         if t not in UNKNOWN: report.say('left out', 'arc %s: dashed mark of %s dropped, written solid (CellDesigner has no unknown form)' % (e.id, t))
         return UNKNOWN.get(t, t)
+    def arms_bent(ins, outs):
+        # bends beyond the meeting point: the two arms' lines may share one bend (the point, as read() gives it), the
+        # single arm none
+        two, one = (ins, outs) if len(ins) == 2 else (outs, ins)
+        ends = [e.points[-1 if e in ins else 0] for e in two if e.points]
+        return bool(one[0].points or any(len(e.points) > 1 for e in two) or (len(ends) == 2 and math.dist(*ends) > 1))
+    bent = 0  # three-arm reactions whose arms had bends beyond the meeting point
     lr = etree.SubElement(model, 'listOfReactions')
     n_ref = [0]
     def ref(parent, tag, i, count=None):
@@ -606,20 +626,35 @@ def write(diagram, ann, layout='straight'):
         ins, outs, mods, gates, reversible, c = fl
         g = drawing.geometry(p, fl)
         r_, q_, ra, qa, A, B, sq, f = (g[k] for k in ('r', 'q', 'ra', 'qa', 'A', 'B', 'sq', 'f'))
+        tee = not reversible and drawing.tee(p, ins, outs)
+        if tee:  # its square at the process, along the single arm, where CellDesigner draws it: the modifiers' ends follow
+            g = dict(g, sq=cen(p), f=tee['f'])
         side_of = lambda pt: drawing.side(g, pt)
         rx = etree.SubElement(lr, 'reaction', metaid='re_' + sid(p), id='re_' + sid(p))
         if not reversible: rx.set('reversible', 'false')  # true is the SBML default; CellDesigner then leaves it out
         an = etree.SubElement(rx, 'annotation')
         x = sub(an, 'extension')
         described(an, 're_' + sid(p), N[p])
-        sub(x, 'reactionType', REACTION.get(N[p].kind, 'STATE_TRANSITION'))
-        br = sub(sub(x, 'baseReactants'), 'baseReactant', species=spec(r_), alias='sa_' + sid(r_)); ra and sub(br, 'linkAnchor', position=ra)
-        bp = sub(sub(x, 'baseProducts'), 'baseProduct', species=spec(q_), alias='sa_' + sid(q_)); qa and sub(bp, 'linkAnchor', position=qa)
+        if tee:  # three arms meeting at a point, no anchors (to the centres, as most of CellDesigner's own)
+            sub(x, 'reactionType', tee['type'])
+            for lst, tag, es, end in (('baseReactants', 'baseReactant', ins, 'source'), ('baseProducts', 'baseProduct', outs, 'target')):
+                l = sub(x, lst)
+                for e in es: sub(l, tag, species=spec(getattr(e, end)), alias='sa_' + sid(getattr(e, end)))
+            ld = sub(sub(x, 'connectScheme', connectPolicy='direct'), 'listOfLineDirection')
+            for k in range(3): sub(ld, 'lineDirection', arm=k, index=0, value='unknown')
+            sub(x, 'editPoints', '%s,%s' % tee['at'], num0=0, num1=0, num2=0, tShapeIndex=0)
+            sub(x, 'line', **pen((ins + outs)[0]))
+            bent += layout != 'straight' and arms_bent(ins, outs)
+        else:
+            sub(x, 'reactionType', REACTION.get(N[p].kind, 'STATE_TRANSITION'))
+            br = sub(sub(x, 'baseReactants'), 'baseReactant', species=spec(r_), alias='sa_' + sid(r_)); ra and sub(br, 'linkAnchor', position=ra)
+            bp = sub(sub(x, 'baseProducts'), 'baseProduct', species=spec(q_), alias='sa_' + sid(q_)); qa and sub(bp, 'linkAnchor', position=qa)
+        arm = '%d,' % tee['arm'] if tee else '-1,'  # a modifier's line: the single arm of a three-arm reaction, else the square's
         # added reactants and products: to the centre, no linkAnchor (as CellDesigner saves them), but on a metabolite
         # where its name is not; the input's bends as edit points
         for lst, tag, attr, es, end, idx in (('listOfReactantLinks', 'reactantLink', 'reactant', ins[1:], 'source', '-1,0'),
                                              ('listOfProductLinks', 'productLink', 'product', outs[1:], 'target', '-1,1')):
-            if es:
+            if es and not tee:
                 l = sub(x, lst)
                 for e in es:
                     k = sub(l, tag, **{attr: spec(getattr(e, end))}, alias='sa_' + sid(getattr(e, end)), targetLineIndex=idx)
@@ -628,10 +663,11 @@ def write(diagram, ann, layout='straight'):
                     line(k, len(pts) + 1)
                     if pts: sub(k, 'editPoints', ' '.join('%s,%s' % q for q in pts))
                     sub(k, 'line', **pen(e), type='Curve' if curve else 'Straight')
-        line(x, len(g['ep']) + 1, rectangleIndex=g['k'])
-        if g['ep']:
-            sub(x, 'editPoints', ' '.join('%s,%s' % q for q in g['ep']))
-        sub(x, 'line', **pen((ins + outs)[0]))
+        if not tee:
+            line(x, len(g['ep']) + 1, rectangleIndex=g['k'])
+            if g['ep']:
+                sub(x, 'editPoints', ' '.join('%s,%s' % q for q in g['ep']))
+            sub(x, 'line', **pen((ins + outs)[0]))
         if mods or gates:
             lm = sub(x, 'listOfModification')
             spot = drawing.spots(p, g, fl)
@@ -640,7 +676,7 @@ def write(diagram, ann, layout='straight'):
                 i, M, T, at, pts = drawing.modifier(p, g, e, len(mods) + len(gates) > 1, spot[e.id])
                 # a line to the centre has no linkTarget (a CellDesigner edit of estrogen)
                 k = sub(lm, 'modification', type=typed(e, MOD[e.head]), modifiers=spec(m), aliases='sa_' + sid(m),
-                        targetLineIndex='-1,%d' % i)
+                        targetLineIndex=arm + str(i))
                 if pts:  # frame: origin the modifier's centre (or its anchor), x axis to the arc's end
                     k.set('editPoints', ' '.join('%s,%s' % to_frame(M, T, q) for q in pts))
                 line(k, len(pts) + 1)
@@ -656,7 +692,7 @@ def write(diagram, ann, layout='straight'):
                 mt = typed(e, MOD[e.head])  # a dashed line out: the unknown type, here and on each input (reduced gates alike)
                 k = sub(lm, 'modification', type=GATE[' | '.join(N[o].labels).strip().upper()], modifiers=','.join(spec(m) for m in inp),
                         aliases=','.join('sa_' + sid(m) for m in inp), modificationType=mt,
-                        targetLineIndex='-1,%d' % side_of(gc), editPoints='%s,%s' % gc)
+                        targetLineIndex=arm + str(side_of(gc)), editPoints='%s,%s' % gc)
                 line(k)
                 sub(k, 'line', **pen(e))
                 for m in inp:
@@ -675,6 +711,9 @@ def write(diagram, ann, layout='straight'):
                 for m in gate_in[e.source]: ref(lm_, 'modifierSpeciesReference', m)
         left = [e for e in E if p in (e.source, e.target) and e.id not in {f.id for f in ins + outs + mods + gates}]
         if left: report.say('left out', 'process %s: edges not converted: %s' % (p, ', '.join(e.id for e in left)))
+    if bent:
+        report.say('left out', 'associations and dissociations: the bends of their lines dropped on %d, as CellDesigner\'s '
+                   'three-arm reactions drawn straight' % bent)
     cd_layout.say_places(drawing, label)
     # arcs between two entities (no process: reduced notation, e.g. a stimulation of a phenotype)
     for e in E:
@@ -737,11 +776,29 @@ def write(diagram, ann, layout='straight'):
         lc[:] = sorted(lc, key=lambda c: order.get(c.get('reaction'), len(order)))
     # written as CellDesigner writes it (no indentation, double-quoted declaration),
     # so a file opened and saved in CellDesigner can be compared line by line
+    unheld(ents, comps)
     report.say('summary', '%s: %d species, %d proteins, %d reactions' % (diagram.name, len(ents), len(prot), len(lr)))
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + etree.tostring(sbml, encoding='UTF-8', pretty_print=True).decode('utf-8')
     # an RDF after text in a member's notes is mixed content, which lxml leaves on one line: one element per line, as
     # CellDesigner saves it
     return '\n'.join(l.replace('><', '>\n<') if '<rdf:RDF ' in l and '</rdf:RDF>' in l else l for l in (l.lstrip() for l in xml.split('\n')))
+
+
+def unheld(ents, comps):
+    # what the map draws that a CellDesigner file has no place for, said one line per kind (CellDesigner 4.4's files: a
+    # species' alias holds one fill colour, a font size and an outline width, written 1 as yet, no clone marker, label
+    # colour, bold or outline colour; no Activity Flow glyph)
+    names = lambda ds: ', '.join(sorted({' '.join(' '.join(d.labels[:1]).split()) or d.id for d in ds})[:5])
+    for ds, what in (([d for d in ents.values() if d.data.get('SBGN clone')], 'clone markers dropped (CellDesigner has none)'),
+                     ([d for d in ents.values() if d.data.get('SBGN class') == 'biological activity'],
+                      'activities dropped, written as their entities (CellDesigner has no Activity Flow glyph)'),
+                     ([d for d in ents.values() if d.grad], 'gradient fills dropped, written as their middle colour'),
+                     ([d for d in list(ents.values()) + list(comps.values()) if d.text or d.bold],
+                      'label colours or bold dropped (CellDesigner writes every name black and plain)'),
+                     ([d for d in ents.values() if d.line], 'outline colours dropped (CellDesigner draws a species\' outline black)'),
+                     ([d for d in ents.values() if d.weight not in (None, 1)], 'outline widths dropped, written 1')):
+        if ds:
+            report.say('left out', '%d %s: %s' % (len(ds), what, names(ds)))
 
 
 # --- reading a CellDesigner file into the map model (rules: docs/CD-TO-SBGN.md)
@@ -866,7 +923,7 @@ def read(path):
     species.update({s.get('id'): (s, f(s, 'cd:annotation/cd:speciesIdentity'), f(s, 'cd:notes'))
                     for s in xs(ext, 'cd:listOfIncludedSpecies/cd:species')})
     def note(s):  # the text of a species' notes, its RDF left aside
-        return ''.join(t for q in ('s:notes/xh:html/xh:body', 'cd:notes/xh:html/xh:body') for b in xs(s, q) for t in b.xpath('text()'))
+        return '\n'.join(t for q in ('s:notes/xh:html/xh:body', 'cd:notes/xh:html/xh:body') for b in xs(s, q) for t in b.xpath('text()'))
     # a residue belongs to the protein: CellDesigner draws every residue on every species of it, empty where the
     # species sets no state. Entries of one name and type (a file with one per species) count as one protein: their
     # residues joined, matched by site name, an unnamed one by its angle. kin: protein id -> its joined residues

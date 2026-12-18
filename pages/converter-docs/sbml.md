@@ -73,7 +73,8 @@ of one map look the same. The meaning is the map's biology, as the other formats
   `bqbiol:hasVersion` for a family's members, with identifiers.org links.
 - What SBML core has no place for goes into the species' notes, one line each, and is said: state variables, units of
   information other than gene and mRNA, the multimer count, a hypothetical entity. Two forms of one protein that differ
-  only by a state are two species of the same name, told apart by their notes.
+  only by a state are two species of the same name, told apart by their notes. A species' free-text notes (the GraphML
+  property Notes) follow them, as read.
 - Reactions: one per process glyph, its SBO term by the process (process 375, omitted 397, uncertain 396, association
   177, dissociation 180). Consumed entities are reactants, produced ones products. A process with no consumption is
   reversible: the products at its first port are written as reactants. Modifiers by their SBO term: catalysis 13,

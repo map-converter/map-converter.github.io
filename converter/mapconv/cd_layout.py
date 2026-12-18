@@ -210,6 +210,7 @@ class Drawing:
     link: object    # (process, main line, arc, into) -> an added reactant's or product's place and edit points (CellDesigner's frame)
     spots: object   # (process, main line, its lines) -> by modifier arc id, the point i of the square it ends at
     reduced: object  # (arc between two entities) -> its places on the source and the target, its edit points (CellDesigner's frame)
+    tee: object     # (process, its consumption and production arcs) -> an association's or dissociation's three-arm form, or None
 
 
 CURVE_FIT = 4.0  # how far a curve's two points may be from where CellDesigner's Curve puts them: map units, or 8% of the main line's piece with the square if more
@@ -723,7 +724,40 @@ def draw(diagram, ents, members, label, advanced, held=False):
             return None, None, []
         return sa, ta, [to_frame(S, T, q) for q in run[1:-1]]
 
-    return Drawing(box, front, size, cen, lines, geometry, modifier, side, attach, yed, placed, anchored, link, spots, reduced)
+    def tee(p, ins, outs):
+        # an association (two reactants, one product) or a dissociation (one reactant, two products) as CellDesigner's
+        # own three-arm reaction: the arms meet at a point, its last edit point in the frame of the three species (origin
+        # the first, axes to the other two; absolute when one species is there twice), and CellDesigner draws the
+        # square midway on the single arm (tShapeIndex 0, no bends), so the point is put where the square lands on the
+        # map's process, the other arms meeting behind it as SBGN draws them; read back by read() (a branched
+        # reaction, celldesigner.py). None: no such form (another count, the three in one line)
+        cls = N[p].data.get('SBGN class')
+        if (cls, len(ins), len(outs)) not in (('association', 2, 1), ('dissociation', 1, 2)):
+            return None
+        three = [e.source for e in ins] + [e.target for e in outs]
+        assoc, sq = cls == 'association', cen(p)
+        one = three[2] if assoc else three[0]
+        R = rim(box[one], N[one].kind in ROUND, cen(one), sq)
+        J = (2 * sq[0] - R[0], 2 * sq[1] - R[1])
+        L = math.hypot(sq[0] - R[0], sq[1] - R[1])
+        if L < 1:
+            report.say('left out', 'process %s: %s on its species, written as a state transition' % (p, cls))
+            return None
+        O, X, Y = (cen(i) for i in three)
+        det = (X[0] - O[0]) * (Y[1] - O[1]) - (X[1] - O[1]) * (Y[0] - O[0])
+        if len(set(three)) < 3:
+            at = J
+        elif abs(det) < 1e-6:
+            report.say('left out', 'process %s: %s of species in one line, written as a state transition (no frame for '
+                       'CellDesigner\'s three arms)' % (p, cls))
+            return None
+        else:
+            dx, dy = J[0] - O[0], J[1] - O[1]
+            at = ((dx * (Y[1] - O[1]) - dy * (Y[0] - O[0])) / det, ((X[0] - O[0]) * dy - (X[1] - O[1]) * dx) / det)
+        u = ((sq[0] - R[0]) / L, (sq[1] - R[1]) / L)  # from the single species to the square
+        return {'type': 'HETERODIMER_ASSOCIATION' if assoc else 'DISSOCIATION', 'at': at, 'arm': 2 if assoc else 0,
+                'f': (-u[0], -u[1]) if assoc else u}
+    return Drawing(box, front, size, cen, lines, geometry, modifier, side, attach, yed, placed, anchored, link, spots, reduced, tee)
 
 
 def say_places(drawing, label):
