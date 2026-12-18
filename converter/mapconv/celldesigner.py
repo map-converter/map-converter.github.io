@@ -791,7 +791,7 @@ def write(diagram, ann, layout='straight'):
 def unheld(ents, comps):
     # what the map draws that a CellDesigner file has no place for, said one line per kind (CellDesigner 4.4's files: a
     # species' alias holds one fill colour, a font size and an outline width, written 1 as yet, no clone marker, label
-    # colour, bold or outline colour; no Activity Flow glyph)
+    # colour, bold or outline colour; no Activity Flow glyph; a residue or unit drawn its own way, none per icon)
     names = lambda ds: ', '.join(sorted({' '.join(' '.join(d.labels[:1]).split()) or d.id for d in ds})[:5])
     for ds, what in (([d for d in ents.values() if d.data.get('SBGN clone')], 'clone markers dropped (CellDesigner has none)'),
                      ([d for d in ents.values() if d.data.get('SBGN class') == 'biological activity'],
@@ -800,7 +800,9 @@ def unheld(ents, comps):
                      ([d for d in list(ents.values()) + list(comps.values()) if d.text or d.bold],
                       'label colours or bold dropped (CellDesigner writes every name black and plain)'),
                      ([d for d in ents.values() if d.line], 'outline colours dropped (CellDesigner draws a species\' outline black)'),
-                     ([d for d in ents.values() if d.weight not in (None, 1)], 'outline widths dropped, written 1')):
+                     ([d for d in ents.values() if d.weight not in (None, 1)], 'outline widths dropped, written 1'),
+                     ([d for d in ents.values() if d.icon_look],
+                      'glyphs whose state variables or units have their own colours or outline widths: those dropped, as their sizes (CellDesigner draws each white, outlined black, at its own size)')):
         if ds:
             report.say('left out', '%d %s: %s' % (len(ds), what, names(ds)))
 

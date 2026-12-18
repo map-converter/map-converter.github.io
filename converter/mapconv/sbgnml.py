@@ -772,6 +772,9 @@ def read(path, which=0):
     fill, line, weight, font = style('fill'), style('stroke'), style('stroke-width', float), style('font-size', float)
     tcolour, tbold = style('font-color'), style('font-weight')
     line = {i: c for i, c in line.items() if colour(c, defs) != '#000000'}  # black: the default outline
+    def own_look(i):  # an icon's own colours or border width, other than a white fill, a black outline and text, width 1
+        return colour(fill.get(i), defs) not in (None, '#FFFFFF') or i in line or text_colour(tcolour.get(i), defs) is not None \
+            or (i in weight and weight[i] != 1)
     port, at_port = {}, {}
     nodes, skipped, activities, renamed = {}, {}, set(), []
 
@@ -874,7 +877,9 @@ def read(path, which=0):
                         small=next((font[c.get('id')] for c in g.findall(S + 'glyph') if c.get('id') in font and
                                     c.get('class') in ('state variable', 'unit of information')), None),
                         small_weight=next((weight[c.get('id')] for c in g.findall(S + 'glyph') if c.get('id') in weight and
-                                           c.get('class') in ('state variable', 'unit of information') and weight[c.get('id')] != 1), None))
+                                           c.get('class') in ('state variable', 'unit of information') and weight[c.get('id')] != 1), None),
+                        icon_look=any(c.get('class') in ('state variable', 'unit of information') and own_look(c.get('id'))
+                                      for c in g.findall(S + 'glyph')))
         drawn = [x for c in own if etree.QName(c).localname == 'extension' for x in c.findall('{%s}drawing' % DRAWING)]
         nodes[i].dashed = any(x.get('hypothetical') == 'true' for x in drawn)  # hypothetical, as this writer keeps it
         if kind == 'Compartment':  # an oval: the drawing's shape in the glyph's own extension

@@ -13,6 +13,10 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-18
 
+- CellDesigner: a state variable or unit of information given its own look in SBGN-ML (a fill, outline or text colour,
+  or an outline width, in a style naming it) is said as left out, one line naming its glyphs, with its size:
+  CellDesigner draws every residue and unit white, outlined black, at its own size. Before, the look was dropped with
+  no message. Newt's maps say it too, as Newt draws units with a grey outline 2.25 wide.
 - CellDesigner: a curved line of a process goes straight through its own points, where before it went as a polygon
   along the curve with an edit point every 15 degrees of its turn. An added link keeps CellDesigner's Curve.
 - CellDesigner: a state variable on a nucleic acid feature and a unit of information on a compartment, which SBGN

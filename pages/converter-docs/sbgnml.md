@@ -184,6 +184,10 @@ each message list naming the map ("map 2 of 3 in the file (id)"). Test: `tests/s
   their arcs are left out there, said once (`graphml.without_tags`).
 - Clone markers: read and written, their label with them (the node properties SBGN clone and SBGN clone label);
   CellDesigner has none, so they are left out there and said.
+- A state variable's or unit's own look (a style naming its glyph id: fill, outline colour and width, text colour and
+  size) and its own size (its bbox): the sizes, a first text size and outline width per glyph are read and drawn in
+  GraphML; CellDesigner keeps none per icon (each residue and unit drawn white, outlined black, at its own size), so
+  a glyph whose icons have their own colours or outline width is said there as left out, its sizes with it.
 - Left out and printed: what the maps do not draw (annotation glyphs), and arcs of other classes. Association and dissociation are read as the
   generic process (MINERVA, Newt).
 - Perturbing agent, submap and phenotype: CellDesigner has one glyph for all three (PHENOTYPE). In GraphML each has
