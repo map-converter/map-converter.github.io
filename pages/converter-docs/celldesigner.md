@@ -565,16 +565,15 @@ top left kept. Nothing else changes (the published files are edited by hand).
   point (the edit point, in the frame of the three species) put so that CellDesigner draws the process midway on the
   single arm where the map has it, the arms straight (num0, num1, num2 0, tShapeIndex 0, as most of CellDesigner's own
   files), a modifier on the single arm (targetLineIndex 2,n for an association, 0,n for a dissociation). Bends beyond
-  the meeting point are dropped and said; an association of three reactants stays a state transition.
-- Curves: CellDesigner's line type Curve exists for added reactant and product links only, and is written for them. A
-  curved main line of a process goes as a polygon along the curve, an edit point every 15 degrees of its turn, in the
-  layouts that keep bends (straight in the straight layout); a curved modifier or line between entities keeps its
-  points as bend points. No message: the line keeps its course. No ION: every metabolite is SIMPLE_MOLECULE
-  (SBGN has only simple chemical); an ION in a file is an error to fix. The
+  the meeting point are dropped and said; an association of three reactants stays a state transition. No ION: every
+  metabolite is SIMPLE_MOLECULE (SBGN has only simple chemical); an ION in a file is an error to fix. The
   converter writes none of the others (atlas set checked: classes PROTEIN,
   COMPLEX, SIMPLE_MOLECULE, GENE, RNA, PHENOTYPE, DEGRADED only).
   Older files in the official `downloads/` still break it: ION Ca2+ in glycogen liver and muscle; HETERODIMER_ASSOCIATION
   (mevalonate), UNKNOWN_TRANSITION (estrogen), REDUCED_PHYSICAL_STIMULATION (ACLY).
+- Curves: CellDesigner's line type Curve exists for added reactant and product links only, and is written for them.
+  Any other curve goes straight through its own points (the curve's control points as bend points, none added along
+  it), and the advanced layout keeps only those of them that shape the route, as for any line. No message.
 - Bound ligand as structural state: written once ("cAMP"), no counts.
   CellDesigner has one free-text structural state per species, nothing else
   can carry a ligand, so the yEd icons collapse to one: CaM with four "Ca"

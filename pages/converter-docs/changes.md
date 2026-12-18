@@ -13,6 +13,8 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-18
 
+- CellDesigner: a curved line of a process goes straight through its own points, where before it went as a polygon
+  along the curve with an edit point every 15 degrees of its turn. An added link keeps CellDesigner's Curve.
 - CellDesigner: a state variable on a nucleic acid feature and a unit of information on a compartment, which SBGN
   allows and CellDesigner keeps nowhere, are said as left out; before, they were dropped with no message.
 - CellDesigner: an association (two reactants, one product) or a dissociation (one reactant, two products) is
