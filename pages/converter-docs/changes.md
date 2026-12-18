@@ -13,6 +13,8 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-18
 
+- CellDesigner: a state variable on a nucleic acid feature and a unit of information on a compartment, which SBGN
+  allows and CellDesigner keeps nowhere, are said as left out; before, they were dropped with no message.
 - CellDesigner: an association (two reactants, one product) or a dissociation (one reactant, two products) is
   written as CellDesigner's own HETERODIMER_ASSOCIATION or DISSOCIATION, three arms meeting at a point, the process
   where the map has it; before, it became a state transition with an added link and lost its type on the way back.

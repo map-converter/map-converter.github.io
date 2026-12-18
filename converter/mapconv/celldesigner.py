@@ -280,6 +280,12 @@ def write(diagram, ann, layout='straight'):
 
     # proteins: one per label, residues from the state variables of all its nodes
     sv = {i: [(cd_state(txt, label[i]), border_angle(rx, ry)) for txt, rx, ry in d.states] for i, d in ents.items() if d.kind in ('Macromolecule', 'Complex')}
+    # what SBGN allows and CellDesigner keeps nowhere: a state variable on a nucleic acid feature (a gene or an RNA has
+    # regions, no residues), a unit of information on a compartment
+    gone = [label[i] or i for i, d in ents.items() if d.kind == 'NucleicAcidFeature' and d.states]
+    if gone: report.say('left out', 'state variables on a nucleic acid feature not converted, CellDesigner keeps none there: ' + ', '.join(gone))
+    gone = [' '.join(' '.join(comps[i].labels).split()) or i for i in comps if comps[i].units]
+    if gone: report.say('left out', 'units of information on a compartment not converted, CellDesigner keeps none there: ' + ', '.join(gone))
     # a value CellDesigner does not list (active@S5) has no residue: free text, as a bound ligand
     structural = lambda txt: is_structural(txt) or txt.split('@')[0] not in STATE and txt.split('@')[0] != ''
     # bound ligands: CellDesigner has one structural state per species; same text twice (two cAMP) is written once

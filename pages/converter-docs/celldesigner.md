@@ -527,6 +527,8 @@ What the edits show:
   writes all ids that way (`n1::n28` -> `n1_n28`).
 - Unnamed complexes inside unnamed complexes are named inner first,
   each member once ("PKA reg:cAMP", not "PKA reg:cAMP:cAMP").
+- A complex with no name is named after its members, and said: CellDesigner 4.4.2 does not open a complex with an
+  empty name ("SpeciesAnnotation is null for Species").
 
 ## Seen in the old files
 
