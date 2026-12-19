@@ -13,6 +13,10 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-19
 
+- GraphML from CellDesigner and SBGN-ML: a process or logic gate is written inside the innermost compartment that holds
+  everything it is linked to (and its own box), so in yEd it moves with the compartment and is not hidden under it
+  while the compartment is selected; one linked to something outside every compartment stays at the top level. GraphML
+  from GraphML keeps its nesting as drawn.
 - Every conversion: the count check also counts state variables, units of information, clone markers, dashed lines
   and coloured lines, so a loss of any of them shows. A known one (a reaction line of two colours, which CellDesigner
   holds in one) is said as left out. A CellDesigner input is counted as any other.

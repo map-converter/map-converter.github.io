@@ -130,7 +130,7 @@ def _outputs(path, standard=False):
             o.explain = problems_cd
         out = sbgn(read) + [sb(read), qual(read)] + \
               [Output('-corrected.graphml', 'GraphML (corrected)', lambda: graphml.corrected(read()))] + \
-              ([Output('-standard.graphml', 'GraphML (standard sizes)', lambda: graphml.write(style.standardise(read()), soft=True))] if standard else [])
+              ([Output('-standard.graphml', 'GraphML (standard sizes)', lambda: graphml.write(style.standardise(read()), soft=True, drawn=True))] if standard else [])
         for o in out:
             o.explain = problems
         return cd_out + out + ([Output('-marked.graphml', 'GraphML (marked)', marked, red=True)] if found else [])

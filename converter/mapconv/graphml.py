@@ -5,7 +5,7 @@ from lxml import etree
 from . import report
 from .model import Map, Node, Arc
 from .style import scale_of
-from .layout import CARD, PROCESSES, border, state_width, centre, count_box, count_text, flux, own_places, unit_places
+from .layout import CARD, PROCESSES, border, compartment_of, state_width, centre, count_box, count_text, flux, own_places, unit_places
 
 NS = {'g': 'http://graphml.graphdrawing.org/xmlns', 'y': 'http://www.yworks.com/xml/graphml'}
 Y = '{%s}' % NS['y']
@@ -283,7 +283,7 @@ def _label(l, text, w, h, k=1.0):
 def corrected(m):
     # a map that looks like SBGN but is drawn with other shapes (read by their outline), redrawn
     # with the SBGN palette (<map>-corrected.graphml); None for a map already in it
-    return write(m, soft=True) if any(d.outline for d in m.nodes.values()) else None
+    return write(m, soft=True, drawn=True) if any(d.outline for d in m.nodes.values()) else None
 
 
 def fill_of(f):  # a node's fill and, for yEd's gradient (color to color2), its two colours, the fill their middle
@@ -300,7 +300,34 @@ def text_colour(l):  # a label's colour, None for black (the default)
     return None if v in ('', '#000000', '#000000FF') else v[:7] if len(v) == 9 and v.endswith('FF') else v
 
 
-def write(diagram, soft=False):
+def homes(diagram):
+    # yEd moves a group with what it holds, so a process or gate outside every compartment goes into the innermost
+    # compartment that holds all the nodes it is linked to and whose box holds its own; else it stays at the top. Gates
+    # follow the processes they feed, hence a second pass
+    N, home = diagram.nodes, {}
+    def chain(i):  # the compartments around a node, innermost first
+        c, out = home.get(i) or compartment_of(N, i), []
+        while c is not None:
+            out.append(c); c = compartment_of(N, c)
+        return out
+    def inside(b, c):
+        return c[0] <= b[0] and c[1] <= b[1] and b[0] + b[2] <= c[0] + c[2] and b[1] + b[3] <= c[1] + c[3]
+    links = {}
+    for a in diagram.arcs:
+        links.setdefault(a.source, []).append(a.target); links.setdefault(a.target, []).append(a.source)
+    free = [i for i, d in N.items() if d.kind in ('Operator',) + PROCESSES and compartment_of(N, i) is None and links.get(i)]
+    for _ in range(2):
+        for i in free:
+            shared = None
+            for j in links[i]:
+                c = chain(j)
+                shared = c if shared is None else [x for x in c if x in shared]
+            home[i] = next((c for c in shared if inside(N[i].box, N[c].box)), None)
+    return {i: c for i, c in home.items() if c}
+
+
+def write(diagram, soft=False, drawn=False):
+    # drawn: a map from yEd, its nesting kept as drawn
     # the font follows the map's scale: 14 on the standard protein height (40), so Newt's 30 high gives 11
     font = round(14 * scale_of(diagram) + 0.01)
     t = etree.parse(os.path.join(os.path.dirname(__file__), 'yed.graphml')).getroot()
@@ -343,9 +370,10 @@ def write(diagram, soft=False):
             resources.append(r)
         return rid[key]
 
+    home = {} if drawn else homes(diagram)
     kids = {}
     for i, d in N.items():
-        kids.setdefault(d.parent if d.parent in N else None, []).append(i)
+        kids.setdefault(home.get(i, d.parent if d.parent in N else None), []).append(i)
 
     missing = {}
     def node(parent, i):
