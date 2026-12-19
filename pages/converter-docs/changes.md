@@ -11,6 +11,20 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-19
+
+- Every conversion: the count check also counts state variables, units of information, clone markers, dashed lines
+  and coloured lines, so a loss of any of them shows. A known one (a reaction line of two colours, which CellDesigner
+  holds in one) is said as left out. A CellDesigner input is counted as any other.
+- CellDesigner and SBGN-ML input: the rules of SBGN Process Description are checked, as for a yEd map, and each rule
+  broken is said as a warning, one line per rule with its elements. Nothing is left out, as these files say what
+  each glyph is.
+- CellDesigner, SBGN-ML and SBML: what a format has no form for is said in one wording ("2 tags: no CellDesigner form,
+  left out (t1, t2)"). A logic gate with several lines out, written once on each of CellDesigner's reactions, is
+  said.
+- CellDesigner: each input of a logic gate keeps its own line colour and width, written and read; before, every input
+  took the colour of the gate's line out.
+
 ## 2026-12-18
 
 - CellDesigner: a state variable or unit of information given its own look in SBGN-ML (a fill, outline or text colour,

@@ -11,6 +11,7 @@
 #   python3 -m mapconv.count <input> <output>
 import collections, re, sys
 from lxml import etree
+from . import annotation, rules
 
 ENTITIES = ('macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity', 'complex', 'phenotype',
             'source and sink')
@@ -220,6 +221,133 @@ def _sbml(root):
     return out
 
 
+MARKS = ('state variable', 'unit of information', 'clone marker', 'dashed line', 'coloured line')  # count.marks' kinds
+AT_TAG = 'at a tag: '  # a line at a tag (a submap's terminal), counted apart: it goes with the tag where a format has none
+
+
+UNIT_COUNT = re.compile(r'^N:\s*\d+$')  # a multimer's count, written as a unit in SBGN-ML and yEd, CellDesigner's homodimer
+
+
+def unit_is_kind(text, nucleic):
+    # a unit that is no mark of its own: a multimer's count (N:x), or a nucleic acid feature's ct: unit, its kind (gene,
+    # RNA), which CellDesigner's gene and RNA always carry (celldesigner.UNIT) and SBGN may leave out; both counted with the
+    # entity
+    return bool(UNIT_COUNT.match(text)) or bool(nucleic) and text.startswith('ct:')
+
+
+def marks(root, f):
+    # the marks on a map's glyphs and lines, counted by kind (rules.FEATURES, its rows' count): state variables that
+    # carry a value, units of information (not a multimer's N:x), clone markers, dashed lines, lines coloured other
+    # than black; each format in its own terms, none of the converter's readers used
+    out, lname = collections.Counter(), lambda x: etree.QName(x).localname if isinstance(x.tag, str) else ''
+    if f == 'graphml':
+        G, Y = '{http://graphml.graphdrawing.org/xmlns}', '{http://www.yworks.com/xml/graphml}'
+        # an icon (a state variable, a unit) is a resource the label names, its text the resource's own label
+        # (a plain box icon, or a second label with text of its own and no icon, is a unit too, as graphml.units reads it)
+        icon = {r.get('id'): (next((g.get('configuration') for g in r.iter(Y + 'GenericNode')), '') or
+                              ('.UnitOfInformation' if r.find('.//' + Y + 'ShapeNode') is not None else ''),
+                              ' '.join(words(l.text) for l in r.iter(Y + 'NodeLabel') if words(l.text)))
+                for r in root.iter(Y + 'Resource')}
+        clone = {k.get('id') for k in root.findall(G + 'key') if k.get('attr.name') == 'SBGN clone'}
+        for n in root.iter(G + 'node'):  # a group's (a complex's) labels on its first realizer, the open one
+            r = n.find(G + 'data/' + Y + 'ProxyAutoBoundsNode/' + Y + 'Realizers/*')
+            labels = r.findall(Y + 'NodeLabel') if r is not None else list(n.iterfind(G + 'data/*/' + Y + 'NodeLabel'))
+            nucleic = any((g.get('configuration') or '').endswith('.NucleicAcidFeature') for g in n.iterfind(G + 'data/*'))
+            for k, l in enumerate(labels):
+                c, txt = icon.get(l.get('iconData'), ('.UnitOfInformation' if k and not l.get('iconData') else '', ''))
+                txt = words(l.text) or txt
+                if txt.split('@')[0] and c.endswith('.StateVariable'):  # its value, before the site (P@S314; @S314 has none)
+                    out['state variable'] += 1
+                elif txt and c.endswith('.UnitOfInformation') and not unit_is_kind(txt, nucleic):
+                    out['unit of information'] += 1
+            if any(d.get('key') in clone and words(d.text) for d in n.findall(G + 'data')):
+                out['clone marker'] += 1
+        # an uncertain process (a Process labelled ?) draws its reactants and products dashed: its kind, counted with the
+        # process, as CellDesigner's UNKNOWN_TRANSITION; a dashed modifier on it is a mark
+        uncertain = {n.get('id') for n in root.iter(G + 'node')
+                     if any((g.get('configuration') or '') == 'com.yworks.sbgn.Process' and
+                            any(words(l.text) == '?' for l in g.iter(Y + 'NodeLabel')) for g in n.iterfind(G + 'data/*'))}
+        tags = {n.get('id') for n in root.iter(G + 'node')
+                if any((g.get('configuration') or '') == 'com.yworks.sbgn.Tag' for g in n.iterfind(G + 'data/*'))}
+        for e in root.iter(G + 'edge'):
+            ls = e.find(G + 'data/*/' + Y + 'LineStyle')
+            at_tag = AT_TAG * bool({e.get('source'), e.get('target')} & tags)
+            if ls is not None:
+                ar = e.find(G + 'data/*/' + Y + 'Arrows')
+                flux = {e.get('source'), e.get('target')} & uncertain and (ar is None or ar.get('target') in ('none', 'delta', 'standard'))
+                out[at_tag + 'dashed line'] += ls.get('type', 'line') != 'line' and not flux
+                out[at_tag + 'coloured line'] += (ls.get('color') or '#000000').upper()[:7] != '#000000'
+    elif f == 'celldesigner':
+        C = '{http://www.sbml.org/2001/ns/celldesigner}'
+        state, noted, nucleic = {}, {}, {}  # a species' id -> the values it carries (its modified residues, its structural state)
+        for s in root.iter():
+            if lname(s) == 'species' and s.get('id'):
+                st = s.find('.//' + C + 'state')
+                vals = [] if st is None else [m for m in st.iter(C + 'modification') if m.get('state') not in (None, '', 'empty')] + \
+                    [x for x in st.iter(C + 'structuralState') if words(x.get('structuralState'))]
+                state[s.get('id')] = len(vals)
+                cls = s.find('.//' + C + 'class')
+                nucleic[s.get('id')] = cls is not None and (cls.text or '').strip() in ('GENE', 'RNA', 'ANTISENSE_RNA')
+                # units in the species' notes, drawn on every glyph of it: those beyond the one CellDesigner draws
+                # (annotation.DRAWN)
+                notes = '\n'.join(''.join(x.itertext()) for x in s if lname(x) == 'notes')
+                noted[s.get('id')] = sum(len([u for u in l.split(': ', 1)[1].split('; ') if u.strip()])
+                                         for l in (x.strip() for x in notes.splitlines()) if l.startswith(annotation.DRAWN))
+        for a in list(root.iter(C + 'speciesAlias')) + list(root.iter(C + 'complexSpeciesAlias')):
+            out['state variable'] += state.get(a.get('species'), 0) + \
+                any(x.text == 'active' for x in a.iter(C + 'activity'))  # active (a dotted border): the state variable active
+            out['unit of information'] += noted.get(a.get('species'), 0)
+            text = lambda i: words(i.get('label')) if i.get('prefix') == 'free input' else '%s:%s' % (i.get('prefix') or '', words(i.get('label')))
+            out['unit of information'] += sum(1 for i in a.iter(C + 'info') if i.get('state') == 'open' and words(i.get('label'))
+                                              and not unit_is_kind(text(i), nucleic.get(a.get('species'))))
+        for r in (x for x in root.iter() if lname(x) == 'reaction'):
+            t = (r.findtext('.//' + C + 'reactionType') or '').strip()
+            # a dashed line: an unknown reduced reaction (not UNKNOWN_TRANSITION, the uncertain process), a gate's line out of an unknown type, an unknown modifier;
+            # a gate's inputs (listed again with the gate's type) are its logic arcs, never dashed
+            gates = [g for g in list(r.iter(C + 'modification')) + list(r.iter(C + 'GateMember'))
+                     if (g.get('type') or '').startswith('BOOLEAN_LOGIC_GATE')]
+            inputs = {(a, g.get('modificationType')) for g in gates for a in (g.get('aliases') or '').split(',')}  # as listed again
+            out['dashed line'] += (t.startswith('UNKNOWN_') and t != 'UNKNOWN_TRANSITION') + \
+                sum(1 for g in gates if (g.get('modificationType') or '').startswith('UNKNOWN_')) + \
+                sum(1 for x in list(r.iter(C + 'modification')) + list(r.iter(C + 'GateMember'))
+                    if (x.get('type') or '').startswith('UNKNOWN_') and (x.get('aliases'), x.get('type')) not in inputs)
+            # coloured lines, by the arcs they draw: a reaction's own line draws its base reactants and products (a reduced
+            # arc one line, a gate on entities its inputs and its line out), each added link and modifier its own line
+            col = lambda x: x is not None and (x.get('color') or 'ff000000').lower() != 'ff000000'
+            own = next((l for l in r.iter(C + 'line') if l.getparent() is not None and lname(l.getparent()) == 'extension'), None)
+            ins, outs = len(r.findall('.//' + C + 'baseReactant')), len(r.findall('.//' + C + 'baseProduct'))
+            out['coloured line'] += col(own) * (1 if t in CD_MOD else ins + 1 if t == 'BOOLEAN_LOGIC_GATE' else ins + outs) + \
+                sum(1 for k in ('reactantLink', 'productLink', 'modification') for x in r.iter(C + k) if col(x.find(C + 'line')))
+    elif f == 'sbgnml':
+        R = '{http://www.sbml.org/sbml/level3/version1/render/version1}'
+        defs = {c.get('id'): c.get('value') for c in root.iter() if lname(c) == 'colorDefinition'}
+        black = lambda c: (defs.get(c, c) or 'black').lower().lstrip('#')[:6] in ('black', '000000', 'none')
+        stroke = {i: g.get('stroke') for st in root.iter() if lname(st) == 'style' for g in st if lname(g) == 'g' and g.get('stroke')
+                  for i in (st.get('idList') or st.get(R + 'idList') or '').split()}
+        tags = {g.get('id') for g in root.iter() if lname(g) == 'glyph' and g.get('class') in ('tag', 'terminal')}
+        uncertain = {g.get('id') for g in root.iter() if lname(g) == 'glyph' and g.get('class') == 'uncertain process'}
+        uncertain |= {p.get('id') for g in root.iter() if lname(g) == 'glyph' and g.get('id') in uncertain
+                      for p in g if lname(p) == 'port'}
+        for g in root.iter():
+            if lname(g) == 'glyph':
+                c = g.get('class') or ''
+                lab = next((x for x in g if lname(x) == 'label'), None)
+                st = next((x for x in g if lname(x) == 'state'), None)
+                if c == 'state variable' and st is not None and words(st.get('value')):
+                    out['state variable'] += 1
+                elif c == 'unit of information' and lab is not None and words(lab.get('text')) and not unit_is_kind(
+                        words(lab.get('text')), (g.getparent().get('class') or '').startswith('nucleic acid feature')):
+                    out['unit of information'] += 1
+                out['clone marker'] += any(lname(x) == 'clone' for x in g)
+            elif lname(g) == 'arc' and g.get('class') != 'performance arc':  # Activity Flow's, joined into its entity
+                notes = ''.join(x.xpath('string()') for x in g if lname(x) == 'notes')
+                flux = g.get('class') in ('consumption', 'production') and {g.get('source'), g.get('target')} & uncertain
+                at_tag = AT_TAG * bool({g.get('source'), g.get('target')} & tags)
+                out[at_tag + 'dashed line'] += 'Unknown (a dashed arc)' in notes and not flux  # an uncertain process's own, as above
+                out[at_tag + 'coloured line'] += g.get('id') in stroke and not black(stroke[g.get('id')])
+    return +out
+
+
 def format_of(root):
     ns = etree.QName(root).namespace or ''
     if 'graphml' in ns:
@@ -248,6 +376,10 @@ def counted(root, which=0):
     f = format_of(root)
     raw = {'graphml': _graphml, 'celldesigner': _celldesigner, 'sbgnml': lambda r: _sbgnml(r, which), 'sbml': _sbml}[f](root) if f else {}
     out = collections.defaultdict(collections.Counter)
+    # the map counted, by its name in either version of SBGN-ML (_sbgnml retags a 0.2 file to 0.3)
+    one = [x for x in root if isinstance(x.tag, str) and etree.QName(x).localname == 'map'][which] if f == 'sbgnml' else root
+    for k, n in marks(one, f).items():
+        out[k][''] += n
     for k, names in raw.items():
         for n, c in names.items():
             out[FLUX if k in ('consumption', 'production') else k][n if k in NAMED else ''] += c
@@ -295,12 +427,18 @@ LOST_ARCS = ('arc to a glyph', 'arcs at', 'its arcs', 'with its arc', 'arcs left
 JOINED = ('join', 'merg', 'split', 'written as', 'drawn as', 'read as', ' cut', 'drop', 'replac', 'as one', 'into one')
 
 
+def words_of(kind):
+    # a kind's words: WORDS, or for a mark the table counts (rules.COUNTED) its row's names and words
+    f = rules.COUNTED.get(kind)
+    return WORDS.get(kind, ()) + ((f.one, f.many) + f.words if f and kind not in WORDS else ())
+
+
 def explained(kind, gain, only, said):
     # whether a message of the conversion names this kind's difference by the kind's words, or a name on one side
     # only: a loss by a left out line (or a rule problem) or a line that joins, splits or rewrites; a gain by such a
     # line only (a changed one, or a left out one that says what was written in its place)
-    words_ = WORDS.get(kind, ()) + ((kind, 'gate', 'operator') + LOST_ARCS if kind in MODIFIERS else ()) + (
-        LOST_ARCS if kind in (FLUX, 'logic arc') else ())
+    words_ = words_of(kind) + ((kind, 'gate', 'operator') + LOST_ARCS if kind in MODIFIERS else ()) + (
+        LOST_ARCS if kind in (FLUX, 'logic arc', 'coloured line', 'dashed line') else ())
     has = lambda w, t: re.search(r'(?<!\w)%s' % re.escape(w), t) is not None  # a word's start, not inside another word
     for k, m in said:
         t = (m or '').lower()
@@ -309,24 +447,37 @@ def explained(kind, gain, only, said):
             continue
         if kind in ('other', 'other arc'):  # what the count cannot name (another palette's shapes): any loss said
             return True
+        if kind in ('coloured line', 'dashed line') and not gain and 'joined' in t:  # lines joined: fewer lines, their marks
+            return True
         if any(has(w, t) for w in words_) or any(len(n) > 2 and has(n.lower(), t) for n in only):
             return True
-        if k in ('problem', 'left out') and '(arc ' in t and kind in MODIFIERS + (FLUX, 'logic arc'):  # an arc left out
+        if k in ('problem', 'left out') and ('(arc ' in t or t.startswith('arc ') and 'not converted' in t) and \
+                kind in MODIFIERS + (FLUX, 'logic arc', 'coloured line', 'dashed line'):  # an arc left out, its marks with it
             return True
     return False
+
+
+def joined_tags(c):
+    out = collections.defaultdict(collections.Counter)
+    for k, v in c.items():
+        out[k[len(AT_TAG):] if k.startswith(AT_TAG) else k].update(v)
+    return dict(out)
 
 
 def check(source, text, said=(), which=0):
     # the count check of one conversion, as messages: (summary, a difference its messages explain) and (check, one
     # they do not); nothing when every kind counts the same. A CellDesigner output's two layers are checked too.
     # source: the input's path, or its count already made ((format, counts), counted once for all its outputs)
-    a = (source if isinstance(source, tuple) else count(source, which))[1]
+    fa, a = source if isinstance(source, tuple) else count(source, which)
     root = parse(text)
     fb, b = counted(root)
+    way = rules.direction(fa, fb)
     if fb == 'sbml':  # only its glyphs: entities and compartments
         a = {k: v for k, v in a.items() if k in ENTITIES + ('compartment',)}
-    if fb == 'celldesigner':  # CellDesigner has no tag (a submap's terminal)
-        a = {k: v for k, v in a.items() if k != 'tag'}
+    if fb == 'celldesigner':  # CellDesigner has no tag (a submap's terminal), so none of the lines at one
+        a = {k: v for k, v in a.items() if k != 'tag' and not k.startswith(AT_TAG)}
+    else:  # elsewhere a line at a tag is a line as any other
+        a, b = joined_tags(a), joined_tags(b)
     out = []
     for k, n, m, x, y in compare(a, b):
         only = [v for v in x + y if v]
@@ -334,8 +485,17 @@ def check(source, text, said=(), which=0):
         if only:
             line += ' (%s)' % '; '.join(['input only: ' + ', '.join(dict.fromkeys(v for v in x if v))] * any(x) +
                                         ['output only: ' + ', '.join(dict.fromkeys(v for v in y if v))] * any(y))
+        row = rules.COUNTED.get(k)
         ok = explained(k, m > n or bool(y) and not x, only, said)
-        out.append(('summary', line + ', as said above') if ok else ('check', line + ', not explained by a message'))
+        if ok:
+            out.append(('summary', line + ', as said above'))
+        elif k in MARKS and row and way and row.code(way) == 'M' and m < n:
+            # a loss of marks the table knows, which no writer says line by line: said from its row (a glyph's loss,
+            # a tag's or a compartment's, is the writer's to say, so its silence stays a check line)
+            out.append(('left out', '%d %s of %d not kept in %s (count check)' % (
+                n - m, row.one if n - m == 1 else row.many, n, rules.FORM[fb])))
+        else:
+            out.append(('check', line + ', not explained by a message'))
     if fb == 'celldesigner':
         out += [('check', 'count check, the two layers of the CellDesigner file: ' + l) for l in layers(root)]
     return out

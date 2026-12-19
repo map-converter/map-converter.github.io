@@ -7,8 +7,9 @@
 # element id and a reason; the element is left out of the conversion and marked red in a copy
 # of the GraphML (mark).
 #   python3 -m mapconv.rules <map.graphml> [<marked.graphml>]
+#   python3 -m mapconv.rules --table   the converter's table of features (FEATURES), as JSON
 import sys
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from lxml import etree
 from . import graphml, report
 from .graphml import DELAY, EQUIV
@@ -20,9 +21,100 @@ REDUCED = ('stimulation', 'inhibition', 'modulation', 'trigger')  # allowed betw
 RED = '#FF0000'
 
 
-def problems(m, outside=None):
+# The converter's table of features: one row per feature of the notation matrix (its id, or its feature's name where
+# the matrix gives no id), what each conversion does with it, in the matrix's codes: K kept, A written another way
+# (said where the row's message says it), M left out or changed with a message, S left out silently, E the conversion
+# fails, - not met in that direction. Directions as the matrix names them (DIRECTIONS). Read by the messages of a loss
+# (lost), the count check (count.py: a row's kind counted in every format, a difference said from the row) and the
+# test against the matrix. A change to what a writer does with a feature changes its row here in the same commit.
+DIRECTIONS = {'cd_sbgn': ('celldesigner', 'sbgnml'), 'sbgn_cd': ('sbgnml', 'celldesigner'),
+              'cd_gml': ('celldesigner', 'graphml'), 'gml_cd': ('graphml', 'celldesigner'),
+              'sbgn_gml': ('sbgnml', 'graphml'), 'gml_sbgn': ('graphml', 'sbgnml'), 'to_sbml': (None, 'sbml')}
+FORM = {'celldesigner': 'CellDesigner', 'sbgnml': 'SBGN-ML', 'graphml': 'GraphML', 'sbml': 'SBML'}
+
+
+@dataclass(frozen=True)
+class Feature:
+    id: str          # the matrix's id (several ids of one row joined by commas), or its feature's name
+    one: str         # its name, one and several: the words its messages and the count check use
+    many: str
+    codes: str       # one code per direction, in the order of DIRECTIONS
+    count: str = ''  # the count check's kind for it (count.py), '' when not counted
+    words: tuple = ()  # more words by which a message names it
+
+    def code(self, direction):
+        return self.codes[list(DIRECTIONS).index(direction)]
+
+
+F = Feature  # the table's rows written short
+FEATURES = {f.id: f for f in (
+    #   id                                   one, many                                       cd_sbgn ... to_sbml
+    F('macromolecule,simple-chemical,nucleic-acid-feature,unspecified-entity,complex,phenotype,empty-set',
+      'entity', 'entities', 'KKKKKKK'),
+    F('process,omitted-process,uncertain-process', 'process', 'processes', 'KKAKKKK', 'process'),
+    F('association', 'association', 'associations and dissociations', 'KKASKKK'),
+    F('reduced-notation', 'line between entities', 'lines between entities', 'KAKMKMA'),
+    F('gate', 'logic gate', 'logic gates', 'KKKKKKA', 'logic gate', ('gate',)),
+    F('gate-into-gate', 'logic gate into a gate', 'logic gates into a gate', '-M-MKKA', '', ('gate',)),
+    F('demerging-arcs', 'logic gate with several lines out', 'logic gates with several lines out', '-A-AKKA'),
+    F('equivalence', 'equivalence operator', 'equivalence operators', '-A-MKMM', '', ('equivalence',)),
+    F('delay', 'delay', 'delays', '-A-AKK-'),
+    F('state-variable-complex', 'complex with state variables', 'complexes with state variables', 'KMKMKKA'),
+    F('unit-elsewhere', 'unit of information on a compartment', 'units of information on a compartment', '-M--KK-'),
+    F('complex-multimer', 'multimer', 'multimers', 'KAKAKKA'),
+    F('icon-look', 'glyph whose state variables or units have their own look',
+      'glyphs whose state variables or units have their own look', '-M-SASS'),
+    F('compartment', 'compartment', 'compartments', 'KKKMKKK', 'compartment'),
+    F('tag,terminal', 'tag', 'tags', '-M-MKKM', 'tag', ('terminal',)),
+    F('submap', 'submap', 'submaps', '-A-AKK-'),
+    F('clone-markers', 'clone marker', 'clone markers', '-M-MKKS', 'clone marker'),
+    F('activity', 'activity', 'activities', '-S--KK-'),
+    F('State variables', 'state variable', 'state variables', 'KAKAKKA', 'state variable', ('residue', 'structural state')),
+    F('Units of information, several', 'unit of information', 'units of information', 'KAKAKKA', 'unit of information',
+      ('unit',)),
+    F('Unknown (dashed) arc', 'dashed line', 'dashed lines', 'AAKAKAS', 'dashed line', ('dashed', 'unknown')),
+    F('Line colour and width', 'coloured line', 'coloured lines', 'KMKMKKA', 'coloured line', ('line colour',)),
+)}
+del F
+COUNTED = {f.count: f for f in FEATURES.values() if f.count}
+
+
+def direction(source, target):
+    # the matrix's direction from a map's format to a file's (count.format_of's names); None for one it has no column for
+    if target == 'sbml':
+        return 'to_sbml'
+    return next((d for d, st in DIRECTIONS.items() if st == (source, target)), None)
+
+
+def lost(fid, items, target, instead=''):
+    # the message of a feature a format has no form for, in one wording for every writer: how many, the row's name, the
+    # format, what is written in its place (instead) or left out, the elements named
+    f, n, items = FEATURES[fid], len(items), list(dict.fromkeys(items))  # each element counted, each name said once
+    if not n:
+        return
+    report.say('left out', '%d %s: no %s form, %s (%s)' % (
+        n, f.one if n == 1 else f.many, target, instead or 'left out', ', '.join(items[:5]) + (' ...' if len(items) > 5 else '')))
+
+
+def written(fid, items, target, how):
+    # the message of a feature written another way (the table's A), in the same wording as lost
+    f, n, items = FEATURES[fid], len(items), list(dict.fromkeys(items))
+    if n:
+        report.say('changed', '%d %s: %s in %s (%s)' % (n, f.one if n == 1 else f.many, how, target,
+                                                      ', '.join(items[:5]) + (' ...' if len(items) > 5 else '')))
+
+
+def table():
+    # the rows as the test against the matrix reads them: {id: {direction: code}}
+    return {f.id: dict(zip(DIRECTIONS, f.codes)) for f in FEATURES.values()}
+
+
+def problems(m, outside=None, drawing=True):
     # outside, a list: the elements part of a compartment but drawn outside it go there, kept (CellDesigner places a
-    # species in a compartment by name, wherever it is drawn: 45 on ACSN's invasion map), not into the problems
+    # species in a compartment by name, wherever it is drawn: 45 on ACSN's invasion map), not into the problems.
+    # drawing: also what is checked because yEd draws anything (a shape for a state variable, a node inside a group it
+    # is no part of, a shape laid on an entity); False for a file whose format says what each glyph is (CellDesigner,
+    # SBGN-ML), where only the notation's rules are checked (checked)
     N, out = m.nodes, []
     ents = {i for i, d in N.items() if d.kind in CLASS}
     procs = {i for i, d in N.items() if d.kind in PROCESSES}
@@ -44,6 +136,8 @@ def problems(m, outside=None):
             out.append((i, 'not an SBGN glyph (%s)' % d.kind)); continue
         if d.kind == 'SimpleChemical' and any(t.split('@')[0] for t, _, _ in d.states):
             out.append((i, 'a simple chemical carries no state variable'))
+        if not drawing:  # the rest is the drawing's: where a node lies
+            continue
         p = N[d.parent] if d.parent in N else None
         if p is not None and not p.outline and not inside(d.box, p.box):  # an oval's members come from the drawing
             why = (i, 'part of %s but drawn outside it' % (p.labels[0] if p.labels and p.labels[0] else p.kind))
@@ -59,7 +153,7 @@ def problems(m, outside=None):
     # a smaller node laid on an entity it does not belong to, its centre on the entity's border
     # or inside it: a shape in place of a state variable (two nodes touching are layout)
     flagged = {i for i, _ in out}
-    for a in (i for i in N if i not in groups and i not in flagged and N[i].kind != 'Tag'):  # a terminal lies on its submap
+    for a in (i for i in N if drawing and i not in groups and i not in flagged and N[i].kind != 'Tag'):  # a terminal lies on its submap
         x, y, w, h = N[a].box
         for b in ents - groups:
             bx, by, bw, bh = N[b].box
@@ -104,12 +198,12 @@ def problems(m, outside=None):
             out.append((e.id, why))
     # a process needs something in and something out (reversible: products on both sides)
     ok = [e for e in m.arcs if e.id not in {i for i, _ in out}]
-    for p in procs - bad:
+    for p in sorted(procs - bad):  # in a fixed order, as the messages are compared
         cons = sum(1 for e in ok if e.head is None and p in (e.source, e.target))
         prod = sum(1 for e in ok if e.head == 'production' and e.source == p)
         if not (cons and prod or prod >= 2):
             out.append((p, 'a process needs a reactant and a product (a source or sink when there is none)'))
-    for o in ops - bad:
+    for o in sorted(ops - bad):
         if N[o].labels[:1] == [EQUIV]:
             # the equivalence operator (the spec, 2.9.4): entities in, one plain line out to the generic entity
             ends = [e.target if e.source == o else e.source for e in ok if o in (e.source, e.target)]
@@ -125,6 +219,18 @@ def problems(m, outside=None):
     return out
 
 
+def checked(m):
+    # a CellDesigner or SBGN-ML map with the notation's rules checked (problems, drawing=False): each break said as a
+    # warning, nothing left out, as the file says what each glyph is; the map itself returned
+    by = {}  # one line per rule broken, its elements named, as the losses are said
+    for (i, why), x in zip(found := problems(m, drawing=False), elements(m, found)):
+        by.setdefault(why, []).append(x)
+    for why, its in by.items():
+        report.say('warning', 'not SBGN Process Description, %d: %s: %s' % (
+            len(its), why, '; '.join(its[:5]) + (' ...' if len(its) > 5 else '')))
+    return m
+
+
 def name(N, n):
     # a node as found on the drawing: its label, a complex without one by its members, else its kind
     if N[n].labels and N[n].labels[0]:
@@ -133,12 +239,16 @@ def name(N, n):
     return ':'.join(parts) or N[n].kind
 
 
-def lines(m, found):
-    # each problem as one line, the element by its id and as it is found on the drawing: a node
-    # by its name, an arc by its ends
+def elements(m, found):
+    # each problem's element by its id and as it is found on the drawing: a node by its name, an arc by its ends
     N, arcs = m.nodes, {e.id: e for e in m.arcs}
     what = lambda i: name(N, i) if i in N else 'arc %s → %s' % (name(N, arcs[i].source), name(N, arcs[i].target))
-    return ['%s (%s): %s' % (i, what(i), r) for i, r in found]
+    return ['%s (%s)' % (i, what(i)) for i, _ in found]
+
+
+def lines(m, found):
+    # each problem as one line: its element, then the rule
+    return ['%s: %s' % (x, r) for x, (_, r) in zip(elements(m, found), found)]
 
 
 def clean(m, found):
@@ -228,6 +338,9 @@ def mark(path, found):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--table']:  # the table as JSON, for the test against the matrix
+        import json
+        print(json.dumps(table(), indent=1)); sys.exit()
     m = graphml.read(sys.argv[1])
     found = problems(m)
     print('\n'.join(lines(m, found)))

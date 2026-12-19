@@ -13,6 +13,8 @@
 # Every file made in another format is counted against its input (count.check): a difference no message explains is
 # said as a check message.
 # Every input: an arc at a complex's member joined to the complex, one within a complex left out (rules.joined).
+# Every CellDesigner and SBGN-ML input: the notation's rules checked, each break a warning (rules.checked); a GraphML
+# input's breaks are left out and marked (rules.problems).
 import contextlib, io
 from dataclasses import dataclass
 from . import annotation, celldesigner, count, graphml, report, rules, sbgnml, sbml, style
@@ -133,7 +135,7 @@ def _outputs(path, standard=False):
             o.explain = problems
         return cd_out + out + ([Output('-marked.graphml', 'GraphML (marked)', marked, red=True)] if found else [])
     if ext == 'xml':
-        read = lambda: rules.joined(celldesigner.read(path))
+        read = lambda: rules.checked(rules.joined(celldesigner.read(path)))
         cd = lambda l: at_centres(aligned(read())) if l == 'straight' else aligned(read())
         return [Output('-%s.graphml' % l, 'GraphML (%s)' % l, lambda l=l: graphml.write(cd(l))) for l in LAYOUTS] + \
                [std(read, 'CellDesigner')] + \
@@ -147,7 +149,7 @@ def _outputs(path, standard=False):
         return [Output('', '', lambda: sbgnml.read(path))]
     out = []
     for k in range(n):
-        r = lambda k=k: rules.joined(sbgnml.read(path, k))
+        r = lambda k=k: rules.checked(rules.joined(sbgnml.read(path, k)))
         one = [Output('.graphml', 'GraphML', lambda r=r: graphml.write(r())), std(r, 'Newt')] + cds(r) + [sb(r), qual(r)]
         out += one if not k else [Output('-map%d%s' % (k + 1, o.ending), 'Map %d: %s' % (k + 1, o.label), o.make, o.red, map=k) for o in one]
     return out

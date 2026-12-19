@@ -224,11 +224,12 @@ def write(diagram, ann, layout='straight'):
     # tidy moves (main lines straightened, an end in line with where its line meets a larger node, a modifier onto
     # its process glyph; cd_tidy.py); 'drawn' (as drawn): no node moved, process glyphs and ports held
     # where the input has them by edit points, for round trips between editors
+    from . import rules  # the messages of a loss from the converter's table (a lazy import: rules reads this module)
     advanced = layout != 'straight'
     diagram = opened_ors(without_delays(without_tags(diagram, 'CellDesigner'), 'CellDesigner'))
     eq = [i for i, d in diagram.nodes.items() if d.kind == 'Operator' and d.labels[:1] == [EQUIV]]
     if eq:  # CellDesigner has no equivalence operator: its unknown gate, the line out a dashed stimulation
-        report.say('left out', 'equivalence operator dropped, no CellDesigner form: written as its unknown gate ? (%s)' % ', '.join(eq))
+        rules.lost('equivalence', eq, 'CellDesigner', "written as CellDesigner's unknown gate ?")
         diagram = replace(diagram, nodes={i: replace(d, labels=['?']) if i in eq else d for i, d in diagram.nodes.items()},
                           arcs=[replace(a, head='stimulation', dashed=True) if a.source in eq else a for a in diagram.arcs])
     odd = [i for i, d in diagram.nodes.items() if d.kind == 'Operator' and ' | '.join(d.labels).strip().upper() not in GATE]
@@ -285,11 +286,11 @@ def write(diagram, ann, layout='straight'):
     gone = [label[i] or i for i, d in ents.items() if d.kind == 'NucleicAcidFeature' and d.states]
     if gone: report.say('left out', 'state variables on a nucleic acid feature not converted, CellDesigner keeps none there: ' + ', '.join(gone))
     gone = [' '.join(' '.join(comps[i].labels).split()) or i for i in comps if comps[i].units]
-    if gone: report.say('left out', 'units of information on a compartment not converted, CellDesigner keeps none there: ' + ', '.join(gone))
+    if gone: rules.lost('unit-elsewhere', gone, 'CellDesigner')
     # a value CellDesigner does not list (active@S5) has no residue: free text, as a bound ligand
     structural = lambda txt: is_structural(txt) or txt.split('@')[0] not in STATE and txt.split('@')[0] != ''
     # bound ligands: CellDesigner has one structural state per species; same text twice (two cAMP) is written once
-    struct = {}
+    struct, on_complex = {}, []
     for i in sv:
         st = [(txt, ang) for txt, ang in sv[i] if structural(txt)]
         if st:
@@ -300,7 +301,9 @@ def write(diagram, ann, layout='straight'):
             struct[i] = ('/'.join(dict.fromkeys(name(txt) for txt, _ in st)), max(st, key=lambda q: cnt(q[0]))[1])
         sv[i] = [(txt, ang) for txt, ang in sv[i] if not structural(txt)]
         if ents[i].kind == 'Complex' and sv[i]:
-            report.say('left out', 'complex %s: state variables not converted' % i); sv[i] = []
+            on_complex.append(label[i] or i); sv[i] = []
+    if on_complex:
+        rules.lost('state-variable-complex', on_complex, 'CellDesigner', 'their state variables left out')
     # a protein marked only by free text (Su, Glut: not in CellDesigner's menu) gets no empty
     # residues: the free-text state where it is marked, nothing where unmodified
     free = {label[i] for i in struct} - {label[i] for i in sv if any(txt for txt, _ in sv[i])}
@@ -516,15 +519,24 @@ def write(diagram, ann, layout='straight'):
                    and (e.source if e.target == o else e.target) in ents] for o in ops}
     for o in ops:  # left to right, as in a CellDesigner file
         gate_in[o].sort(key=lambda m: (N[m].box[0], N[m].box[1]))
+    in_arc = {(o, e.source if e.target == o else e.target): e for o in ops for e in E
+              if o in (e.source, e.target) and e.head is None}  # a gate's input line, for its own pen
     gname = lambda o: ' | '.join(N[o].labels).strip() or o
+    # a gate with several lines out (demerging arcs): CellDesigner's gate belongs to one reaction, so each line out takes
+    # the gate with its inputs again
+    rules.written('demerging-arcs', [gname(o) + ' ' + o for o in sorted(ops) if sum(1 for e in E if e.source == o and
+                                                                                  e.head is not None) > 1],
+                  'CellDesigner', 'split into one gate per line out')
+    into_gates = []
     for o in sorted(ops):  # a gate whose line out goes into another gate: CellDesigner has no gate into a gate
         into = [e.target if e.source == o else e.source for e in E if o in (e.source, e.target) and e.head is None
                 and (e.target if e.source == o else e.source) in ops]
         outer = [g for g in into if any(e.source == g and e.head is not None for e in E)]
         if outer and not any(e.source == o and e.head is not None for e in E):
-            report.say('left out', 'logic gate %s (%s of %s) into gate %s (%s): CellDesigner has no gate into a gate, '
-                       'left out with its %d lines' % (o, gname(o), ', '.join(label[m] or m for m in gate_in[o]), outer[0],
-                                                        gname(outer[0]), len(gate_in[o]) + 1))
+            into_gates.append('%s (%s of %s) into %s (%s), with its %d lines' % (
+                o, gname(o), ', '.join(label[m] or m for m in gate_in[o]), outer[0], gname(outer[0]), len(gate_in[o]) + 1))
+    if into_gates:
+        rules.lost('gate-into-gate', into_gates, 'CellDesigner')
     for e in E:
         if e.source in ops and e.target in procs and e.head in MOD:
             for m in gate_in[e.source]:  # CellDesigner lists the gate's inputs (the mevalonate gate)
@@ -703,7 +715,7 @@ def write(diagram, ann, layout='straight'):
                     # as CellDesigner saves it: targetLineIndex -1,0, no linkTarget (mevalonate)
                     k = sub(lm, 'modification', type=mt, modifiers=spec(m), aliases='sa_' + sid(m), targetLineIndex='-1,0')
                     line(k)
-                    sub(k, 'line', **pen(e))
+                    sub(k, 'line', **pen(in_arc.get((o, m), e)))
         lr_ = etree.SubElement(rx, 'listOfReactants')
         for e in ins: ref(lr_, 'speciesReference', e.source, e.count)
         lp_ = etree.SubElement(rx, 'listOfProducts')
@@ -789,20 +801,23 @@ def write(diagram, ann, layout='straight'):
 
 
 def unheld(ents, comps):
+    from . import rules
     # what the map draws that a CellDesigner file has no place for, said one line per kind (CellDesigner 4.4's files: a
     # species' alias holds one fill colour, a font size and an outline width, written 1 as yet, no clone marker, label
     # colour, bold or outline colour; no Activity Flow glyph; a residue or unit drawn its own way, none per icon)
     names = lambda ds: ', '.join(sorted({' '.join(' '.join(d.labels[:1]).split()) or d.id for d in ds})[:5])
-    for ds, what in (([d for d in ents.values() if d.data.get('SBGN clone')], 'clone markers dropped (CellDesigner has none)'),
+    rules.lost('clone-markers', sorted(' '.join(' '.join(d.labels[:1]).split()) or d.id for d in ents.values() if d.data.get('SBGN clone')),
+               'CellDesigner')
+    rules.lost('icon-look', sorted(' '.join(' '.join(d.labels[:1]).split()) or d.id for d in ents.values() if d.icon_look), 'CellDesigner',
+               'their colours and outline widths dropped, as their sizes (CellDesigner draws each white, outlined black)')
+    for ds, what in (
                      ([d for d in ents.values() if d.data.get('SBGN class') == 'biological activity'],
                       'activities dropped, written as their entities (CellDesigner has no Activity Flow glyph)'),
                      ([d for d in ents.values() if d.grad], 'gradient fills dropped, written as their middle colour'),
                      ([d for d in list(ents.values()) + list(comps.values()) if d.text or d.bold],
                       'label colours or bold dropped (CellDesigner writes every name black and plain)'),
                      ([d for d in ents.values() if d.line], 'outline colours dropped (CellDesigner draws a species\' outline black)'),
-                     ([d for d in ents.values() if d.weight not in (None, 1)], 'outline widths dropped, written 1'),
-                     ([d for d in ents.values() if d.icon_look],
-                      'glyphs whose state variables or units have their own colours or outline widths: those dropped, as their sizes (CellDesigner draws each white, outlined black, at its own size)')):
+                     ([d for d in ents.values() if d.weight not in (None, 1)], 'outline widths dropped, written 1')):
         if ds:
             report.say('left out', '%d %s: %s' % (len(ds), what, names(ds)))
 
@@ -1233,18 +1248,22 @@ def read(path):
         if x is None:
             continue
         main = f(x, 'cd:line')
-        own = {}  # (the line's other end, its type or None) -> its line element
+        own, gl = {}, []  # (the line's other end, its type or None) -> its line element; each gate's (line, type), in order
         for l in list(xs(x, 'cd:listOfReactantLinks/cd:reactantLink')) + list(xs(x, 'cd:listOfProductLinks/cd:productLink')):
             own[(l.get('alias'), None)] = f(l, 'cd:line')
         for m_ in xs(x, 'cd:listOfModification/cd:modification'):
             t = m_.get('type') or ''
             if t.startswith('BOOLEAN_LOGIC_GATE'):
-                own[('gate', m_.get('modificationType'))] = f(m_, 'cd:line')
+                gl.append((f(m_, 'cd:line'), (m_.get('modificationType') or '').lower()))
             else:
                 own.setdefault((m_.get('aliases'), t.lower()), f(m_, 'cd:line'))
         for a in arcs[k0:k1]:
             if '_gate' in a.id:
-                ln = next((v for (w, _), v in own.items() if w == 'gate'), main)
+                # <reaction>_gate<k>_out, the gate's line; <reaction>_gate<k>_<alias>, the input's own; a gate on reduced
+                # arcs (<reaction>_gate_..., a BOOLEAN_LOGIC_GATE reaction) the reaction's line
+                k, _, tail = a.id.rsplit('_gate', 1)[1].partition('_')
+                g, mt = gl[int(k)] if k.isdigit() and int(k) < len(gl) else (None, '')
+                ln = main if g is None else g if tail == 'out' else own.get((tail, mt), g)
             elif a.head not in (None, 'production') and a.id.count('_') >= 2:
                 ln = own.get(tuple(a.id.split('_', 1)[1].rsplit('_', 1)), main)
             else:

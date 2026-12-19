@@ -246,7 +246,8 @@ def without_delays(m, form):
     ds = {i for i, d in m.nodes.items() if d.kind == 'Operator' and d.labels[:1] == [DELAY]}
     if not ds:
         return m
-    report.say('left out', 'delay dropped, no %s form: its input joined to its target (%s)' % (form, ', '.join(sorted(ds))))
+    from . import rules  # the message from the converter's table (a lazy import: rules reads this module)
+    rules.lost('delay', sorted(ds), form, 'its input joined to its target')
     arcs = [a for a in m.arcs if a.source not in ds and a.target not in ds]
     for d in ds:
         outs = [a for a in m.arcs if a.source == d and (a.head or m.nodes[a.target].kind == 'Operator')]
@@ -260,7 +261,8 @@ def without_tags(m, form):
     ts = {i for i, d in m.nodes.items() if d.kind == 'Tag'}
     if not ts:
         return m
-    report.say('left out', 'tag: %d left out, no %s form (%s)' % (len(ts), form, ', '.join(sorted(ts))))
+    from . import rules
+    rules.lost('tag,terminal', sorted(ts), form)
     return replace(m, nodes={i: d for i, d in m.nodes.items() if i not in ts},
                    arcs=[a for a in m.arcs if a.source not in ts and a.target not in ts])
 
