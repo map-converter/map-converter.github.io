@@ -368,13 +368,23 @@ def read(path):
             gates.add(attr(g, 'reference'))
         elif q is not None and box(g) is not None:
             activity(g, q, box(g))
+    for t in all_(lay, 'textGlyph'):  # a free text glyph (a label of no glyph): its text alone, in its box
+        if attr(t, 'graphicalObject'):
+            continue
+        i, b, o = attr(t, 'id'), box(t), attr(t, 'originOfText')
+        e = next((d[o] for d in (sp, comp, rx, qsp) if o in d), None)
+        v = attr(t, 'text') or (e.get('name') or e.get('id') if e is not None else None)
+        if b is None or not v:
+            skipped.setdefault('free text glyph without a box or text', []).append(i); continue
+        nodes[i] = Node(id=i, kind='Text', box=b, parent=inside(b), labels=[v])
     if qsp:
         gone = [i for i in qsp if i not in acts and i not in gates]
         if gone:
             skipped.setdefault('qualitative species without a box', []).extend(gone)
         drawn = qual_lines(model, lay, nodes, arcs, glyphs_of)
+        placed |= {attr(g, 'id') for g in all_(lay, 'generalGlyph') if attr(g, 'reference') in drawn}  # drawn by its lines
         transitions(model, acts, arcs, skipped, drawn)
-    if not any(n.kind != 'Compartment' for n in nodes.values()):
+    if not any(n.kind not in ('Compartment', 'Text') for n in nodes.values()):
         raise ValueError('no species glyph in its layout: nothing to draw')
     cx = [n for n in nodes.values() if n.kind == 'Complex']
     for n in nodes.values():  # a glyph lying within a complex's box is its member (MINERVA draws members as species glyphs)
@@ -450,14 +460,14 @@ def read(path):
     kinds = {'Compartment': 'COMPARTMENTGLYPH'}
     for n in nodes.values():
         st = by_id.get(n.id) or by_type.get(kinds.get(n.kind, 'REACTIONGLYPH' if n.kind.endswith('Process') else 'SPECIESGLYPH')) or by_type.get('ANY') or {}
-        if n.kind not in ('Process', 'OmittedProcess', 'UncertainProcess', 'EmptySet'):
+        if n.kind not in ('Process', 'OmittedProcess', 'UncertainProcess', 'EmptySet', 'Text'):  # a free text: no box drawn
             n.fill = colour(st.get('fill'), defs)
         if n.kind == 'Compartment':
             c = colour(st.get('stroke'), defs)
             n.line = c if c not in (None, '#000000') else None
             n.weight = num(st.get('stroke-width'))
     for t in all_(lay, 'textGlyph'):  # a label's font size from its text glyph's style
-        g, st = attr(t, 'graphicalObject'), by_id.get(attr(t, 'id')) or by_type.get('TEXTGLYPH') or {}
+        g, st = attr(t, 'graphicalObject') or attr(t, 'id'), by_id.get(attr(t, 'id')) or by_type.get('TEXTGLYPH') or {}
         if g in nodes and num(st.get('font-size')):
             nodes[g].font = num(st.get('font-size'))
     for a in arcs:

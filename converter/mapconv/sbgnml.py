@@ -6,9 +6,11 @@
 import math, copy, os, re, urllib.parse
 from lxml import etree
 from . import report
+from .annotation import units as undrawn
 from .annotation import PHENOTYPE_CLASSES, bags as bags_of, from_graphml, from_notes, from_references, kept as keep_links, notes, references, sites
 from .layout import bends, border, centre, compartment_of, count_line, count_on, count_place, count_text, decorations, own_places, unbent
 from . import newt_layout
+from .celldesigner import COMPOUND
 from .graphml import DELAY, EQUIV, LINE, CHAR, touches, without_delays
 from .model import Map, Node, Arc
 
@@ -585,6 +587,18 @@ COUNT = ('cardinality', 'stoichiometry')  # an arc's count glyph: libSBGN's clas
 # is a plain line. In Newt's hybrid maps (PD and AF) an activity joined to its entity by a performance
 # arc is that entity, as in CellDesigner's reduced notation, and "activity" at the end of an activity's
 # label goes
+# Newt's SBML maps (map language sbml): CellDesigner's classes, read as the CellDesigner reader reads them (a gene and
+# an RNA with their ct: unit, a truncated protein with the unit truncated not drawn, a drug a simple chemical when it
+# has a compound identifier, an active one with the state active, a hypothetical one dashed); a class may start with
+# "active " and "hypothetical " and end with " multimer". A residue variable is a state variable of its label's site;
+# a binding region has no SBGN glyph
+NEWT_SBML = {'protein': 'Macromolecule', 'receptor': 'Macromolecule', 'ion channel': 'Macromolecule',
+             'truncated protein': 'Macromolecule', 'gene': 'NucleicAcidFeature', 'rna': 'NucleicAcidFeature',
+             'simple molecule': 'SimpleChemical', 'ion': 'SimpleChemical', 'drug': 'SimpleChemical',
+             'unknown molecule': 'UnspecifiedEntity', 'phenotype sbml': 'Phenotype', 'complex sbml': 'Complex',
+             'degradation': 'EmptySet', 'truncated process': 'Process'}
+NEWT_UNIT = {'gene': 'ct:gene', 'rna': 'ct:mRNA'}
+NEWT_GATE = {'unknown logical operator': '?'}  # CellDesigner's unknown gate (no SBGN glyph)
 ACTIVITY = {'macromolecule': 'Macromolecule', 'nucleic acid feature': 'NucleicAcidFeature', 'simple chemical': 'SimpleChemical',
             'unspecified entity': 'UnspecifiedEntity', 'complex': 'Complex', 'perturbation': 'Phenotype'}
 HEAD.update({'positive influence': 'stimulation', 'negative influence': 'inhibition', 'unknown influence': 'modulation'})
@@ -679,6 +693,20 @@ def unique_ids(m):
             taken.add(out[g])
         else:
             seen[i] = 1
+    return out
+
+
+def arc_ids(root, m):
+    """Arc element -> the id it is read under, for arcs with no id (libSBGN's schema asks for one; some files have
+    none): arc_e1, arc_e2, ..., the first ids no element of the file has, in the order of the map's arcs, so each is a
+    line of its own (the viewer's sbgnml_read.js arcIds gives the same)."""
+    taken, out, k = {e.get('id') for e in root.iter() if isinstance(e.tag, str) and e.get('id')}, {}, 0
+    for a in m.findall(S + 'arc'):
+        if a.get('id') is None:
+            k += 1
+            while 'arc_e%d' % k in taken:
+                k += 1
+            taken.add('arc_e%d' % k); out[a] = 'arc_e%d' % k
     return out
 
 
@@ -791,7 +819,9 @@ def read(path, which=0):
         i = new_id.get(g, oid)
         x, y, w, h = (num(g.find(S + 'bbox').get(k)) for k in 'xywh')
         base = cls[:-len(' multimer')] if cls.endswith(' multimer') else cls
-        kind = 'Operator' if cls in OPERATORS else KIND.get(base)
+        sb = re.fullmatch(r'(active )?(hypothetical )?(.+)', base)
+        sbml = sb.group(3) if sb.group(3) in NEWT_SBML else None
+        kind = 'Operator' if cls in OPERATORS or cls in NEWT_GATE else NEWT_SBML[sbml] if sbml else KIND.get(base)
         unit = None  # a biological activity's unit of information: its entity's name, '' for none
         if cls == 'biological activity':
             u = next((c.find(S + 'entity') for c in g.findall(S + 'glyph') if c.get('class') == 'unit of information'), None)
@@ -812,9 +842,9 @@ def read(path, which=0):
         for c in g.findall(S + 'glyph'):
             cb = c.find(S + 'bbox')
             wh = (num(cb.get('w')), num(cb.get('h'))) if cb is not None and cb.get('w') and cb.get('h') and num(cb.get('w')) > 0 and num(cb.get('h')) > 0 else None
-            if c.get('class') == 'state variable':
+            if c.get('class') in ('state variable', 'residue variable'):
                 st = c.find(S + 'state')
-                v, var = (st.get('value') or '', st.get('variable') or '') if st is not None else ('', '')
+                v, var = (st.get('value') or '', st.get('variable') or '') if st is not None else ('', text(c) if c.get('class') == 'residue variable' else '')
                 cx, cy = num(cb.get('x')) + num(cb.get('w')) / 2, num(cb.get('y')) + num(cb.get('h')) / 2
                 states.append((v + ('@' + var if var else ''), (cx - x - w / 2) / w, (cy - y - h / 2) / h))
                 sv_ids.append(c.get('id')); state_wh.append(wh)
@@ -822,6 +852,12 @@ def read(path, which=0):
                 units.append(text(c))  # with its place on the border, as a state variable's
                 unit_wh.append(wh)
                 unit_at.append(((num(cb.get('x')) + num(cb.get('w')) / 2 - x - w / 2) / w, (num(cb.get('y')) + num(cb.get('h')) / 2 - y - h / 2) / h) if cb is not None and w and h else None)
+            elif c.get('class') == 'binding region':
+                skipped.setdefault('binding region', []).append(c.get('id'))
+        if sbml in NEWT_UNIT and not any(u.startswith('ct:') for u in units):
+            units.append(NEWT_UNIT[sbml]); unit_wh.append(None); unit_at.append(None)
+        if sb.group(1) and sbml:
+            states.append(('active', 0.5, -0.5)); sv_ids.append(None); state_wh.append(None)
         n = [int(u[2:]) for u in units if re.fullmatch(r'N:\d+', u)]
         lab = g.find(S + 'label')
         lb = lab.find(S + 'bbox') if lab is not None else None
@@ -848,6 +884,10 @@ def read(path, which=0):
         if ptm:
             data['PTM'] = '\n'.join(ptm)
         data = from_notes(text_of(g), data)
+        if sbml == 'truncated protein' and 'truncated' not in undrawn(data):  # not drawn: keeps it apart from its protein
+            data['Unit of information'] = '\n'.join(undrawn(data) + ['truncated'])
+        if sbml == 'drug' and not any(COMPOUND.search(u) for _, _, links in bags for u in links):
+            kind = 'UnspecifiedEntity'
         if cls in DRAWN_AS:  # drawn as itself, read as the glyph the atlas maps use
             data['SBGN class'] = cls
         # an activity drawn as its entity stays one (an Activity Flow map saved as Activity Flow): its
@@ -865,7 +905,7 @@ def read(path, which=0):
         if oid in shared:
             same.setdefault(oid, []).append(i)
         nodes[i] = Node(id=i, kind=kind, box=(x, y, w, h), parent=parent,
-                        labels=[OPERATORS[cls]] if kind == 'Operator' else [text(g)],
+                        labels=[OPERATORS.get(cls) or NEWT_GATE[cls]] if kind == 'Operator' else [text(g)],
                         fill=colour(fill.get(oid), defs), grad=grads.get(fill.get(oid)), line=colour(line.get(oid), defs),
                         weight=weight.get(oid),
                         states=states, units=units, unit_at=unit_at, state_wh=state_wh, unit_wh=unit_wh,
@@ -881,7 +921,7 @@ def read(path, which=0):
                         icon_look=any(c.get('class') in ('state variable', 'unit of information') and own_look(c.get('id'))
                                       for c in g.findall(S + 'glyph')))
         drawn = [x for c in own if etree.QName(c).localname == 'extension' for x in c.findall('{%s}drawing' % DRAWING)]
-        nodes[i].dashed = any(x.get('hypothetical') == 'true' for x in drawn)  # hypothetical, as this writer keeps it
+        nodes[i].dashed = any(x.get('hypothetical') == 'true' for x in drawn) or bool(sbml and sb.group(2))  # hypothetical, as this writer keeps it
         if kind == 'Compartment':  # an oval: the drawing's shape in the glyph's own extension
             nodes[i].oval = any(x.get('shape') == 'ellipse' for c in own if etree.QName(c).localname == 'extension' for x in c.findall('{%s}drawing' % DRAWING))
         if kind == 'Tag':  # SBGN-ML's orientation, horizontal (its default) pointing right
@@ -897,15 +937,16 @@ def read(path, which=0):
             if clone_colour:
                 data['SBGN clone colour'] = clone_colour
         for c in g.findall(S + 'glyph'):
-            if c.get('class') not in ('state variable', 'unit of information'):  # a complex's members; glyphs drawn
+            if c.get('class') not in ('state variable', 'unit of information', 'residue variable', 'binding region'):  # a complex's members; glyphs drawn
                 glyph(c, i if kind == 'Complex' else parent)  # inside any other glyph (a submap used as a frame) beside it
 
     for g in m.findall(S + 'glyph'):
         glyph(g, g.get('compartmentRef'))
     arcs, performers = [], {}
     head = dict(HEAD, **{'equivalence arc': None})  # a plain line (AF; PD too: to a submap)
+    own_id = arc_ids(root, m)
     for a in m.findall(S + 'arc'):
-        cls = a.get('class')
+        cls, aid = a.get('class'), own_id.get(a, a.get('id'))
         e0, e1 = (a.find(S + k) for k in ('start', 'end'))
         def end(k, e, hub):  # an id two glyphs share: the one this end meets
             r = a.get(k)
@@ -916,9 +957,9 @@ def read(path, which=0):
         s = end('source', e0, cls == 'production')
         t = end('target', e1, cls not in ('production', 'equivalence arc'))
         if cls == 'performance arc' and t in activities and s in nodes and s not in activities:
-            performers.setdefault(t, []).append((s, a.get('id'))); continue
+            performers.setdefault(t, []).append((s, aid)); continue
         if cls not in head or s not in nodes or t not in nodes:
-            skipped.setdefault(cls + ' arc' if cls not in head else 'arc to a glyph left out', []).append(a.get('id')); continue
+            skipped.setdefault(cls + ' arc' if cls not in head else 'arc to a glyph left out', []).append(aid); continue
         pts = [(num(p.get('x')), num(p.get('y'))) for p in a.findall(S + 'next')]
         bez = beziers(a)  # SBGN-ML's own curve (control points in every next and the end): as a curve of straightness 0
         if bez is not None:
@@ -928,7 +969,7 @@ def read(path, which=0):
         ends = [(num(e.get('x')), num(e.get('y'))) if e is not None else None for e in (a.find(S + 'start'), a.find(S + 'end'))]
         cg = next((g for g in a.findall(S + 'glyph') if g.get('class') in COUNT), None)
         card, cb = (cg.find(S + 'label'), cg.find(S + 'bbox')) if cg is not None else (None, None)
-        arcs.append(Arc(id=a.get('id'), source=s, target=t, head=head[cls], dashed=UNKNOWN in text_of(a), points=pts,
+        arcs.append(Arc(id=aid, source=s, target=t, head=head[cls], dashed=UNKNOWN in text_of(a), points=pts,
                         count=count_text(card.get('text')) if card is not None and cls in ('consumption', 'production') else None,
                         line=colour(line.get(a.get('id')), defs), weight=weight.get(a.get('id')) if weight.get(a.get('id'), 1) != 1 else None,
                         rounded=any(d.get('rounded') == 'true' for x in a.findall(S + 'extension') for d in x.findall('{%s}drawing' % DRAWING)),

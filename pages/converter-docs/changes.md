@@ -11,6 +11,17 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-22
+
+- SBGN-ML and Newt input: a Newt map of the SBML type (Newt's SBML palette: protein, gene, RNA, simple molecule, ion,
+  drug, complex, receptor, ion channel, truncated protein, phenotype, degradation, unknown molecule) is read, each
+  class as the SBGN glyph CellDesigner's same class becomes, with its active state and hypothetical border. Before,
+  every entity of such a map was left out, and its GraphML had only empty process glyphs.
+- SBGN-ML input: lines with no id are read, each as a line of its own. Before, such a file was not converted.
+- The count check no longer counts a unit of information that names an Activity Flow activity's kind (ct:mRNA on an
+  activity of a nucleic acid feature) as a mark, as it does not on the entity itself, so writing an Activity Flow map
+  says nothing false about units.
+
 ## 2026-12-19
 
 - GraphML from CellDesigner and SBGN-ML: a process or logic gate is written inside the innermost compartment that holds

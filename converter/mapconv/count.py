@@ -17,6 +17,14 @@ ENTITIES = ('macromolecule', 'simple chemical', 'nucleic acid feature', 'unspeci
             'source and sink')
 NAMED = ('macromolecule', 'simple chemical', 'nucleic acid feature', 'unspecified entity', 'phenotype', 'compartment')
 FLUX = 'consumption and production'  # one kind: a reversible process draws its reactants as products in SBGN
+# Newt's SBML maps (map language sbml): CellDesigner's classes, counted as the CellDesigner ones (CD_CLASS), a class
+# starting with "active " or "hypothetical "
+NEWT_SBML = {'protein': 'macromolecule', 'receptor': 'macromolecule', 'ion channel': 'macromolecule',
+             'truncated protein': 'macromolecule', 'gene': 'nucleic acid feature', 'rna': 'nucleic acid feature',
+             'simple molecule': 'simple chemical', 'ion': 'simple chemical', 'drug': 'drug',
+             'unknown molecule': 'unspecified entity', 'phenotype sbml': 'phenotype', 'complex sbml': 'complex',
+             'degradation': 'source and sink', 'truncated process': 'process', 'unknown logical operator': 'and'}
+NEWT_NUCLEIC = ('gene', 'rna')
 MODIFIERS = ('catalysis', 'inhibition', 'stimulation', 'modulation', 'trigger')
 
 
@@ -173,6 +181,12 @@ def _sbgnml(root, which=0):
            'logic arc': 'logic arc'}
     for g in m.iter(S + 'glyph'):
         c = (g.get('class') or '').replace(' multimer', '')
+        c = newt_sbml(c) or c
+        if c == 'drug':   # as the reader takes it: a simple chemical with a compound identifier
+            from .celldesigner import COMPOUND
+            own = [x for x in g if isinstance(x.tag, str) and etree.QName(x).localname in ('annotation', 'extension')]
+            c = 'simple chemical' if any(COMPOUND.search(v) for x in own for e in x.iter() if isinstance(e.tag, str)
+                                         for v in e.attrib.values()) else 'unspecified entity'
         lab = g.find(S + 'label')
         name = words(lab.get('text')) if lab is not None else ''
         if c == 'biological activity':  # Activity Flow: the entity its unit names
@@ -233,6 +247,22 @@ def unit_is_kind(text, nucleic):
     # RNA), which CellDesigner's gene and RNA always carry (celldesigner.UNIT) and SBGN may leave out; both counted with the
     # entity
     return bool(UNIT_COUNT.match(text)) or bool(nucleic) and text.startswith('ct:')
+
+
+def newt_sbml(c):
+    # the SBGN class a Newt SBML map's class is counted as, None for any other class
+    k = re.sub(r'^(active )?(hypothetical )?', '', c)
+    return NEWT_SBML.get(k)
+
+
+def nucleic_parent(p):
+    # a glyph drawing a nucleic acid feature: by its class, an Activity Flow activity by the entity its units name, a
+    # Newt SBML map's gene or RNA by its own class
+    lname = lambda x: etree.QName(x).localname if isinstance(x.tag, str) else ''
+    c = (p.get('class') or '').replace('hypothetical ', '')
+    if c == 'biological activity':
+        return any((e.get('name') or '').startswith('nucleic acid feature') for u in p if lname(u) == 'glyph' for e in u if lname(e) == 'entity')
+    return c.startswith('nucleic acid feature') or c in NEWT_NUCLEIC
 
 
 def marks(root, f):
@@ -336,9 +366,10 @@ def marks(root, f):
                 if c == 'state variable' and st is not None and words(st.get('value')):
                     out['state variable'] += 1
                 elif c == 'unit of information' and lab is not None and words(lab.get('text')) and not unit_is_kind(
-                        words(lab.get('text')), (g.getparent().get('class') or '').startswith('nucleic acid feature')):
+                        words(lab.get('text')), nucleic_parent(g.getparent())):
                     out['unit of information'] += 1
                 out['clone marker'] += any(lname(x) == 'clone' for x in g)
+                out['state variable'] += c.startswith('active ') and newt_sbml(c) is not None  # Newt's SBML active: the state active, as CellDesigner's
             elif lname(g) == 'arc' and g.get('class') != 'performance arc':  # Activity Flow's, joined into its entity
                 notes = ''.join(x.xpath('string()') for x in g if lname(x) == 'notes')
                 flux = g.get('class') in ('consumption', 'production') and {g.get('source'), g.get('target')} & uncertain

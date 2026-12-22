@@ -173,6 +173,20 @@ each message list naming the map ("map 2 of 3 in the file (id)"). Test: `tests/s
   (biological activity) and "SBGN unit" (its unit of information's entity, none for a protein's activity), so an
   editor that edits the GraphML can write it back as an activity with its unit. SBGN-ML written from
   GraphML is Process Description, the activity as its entity.
+- Newt's SBML maps (map language `sbml`, Newt's SBML palette, made from an SBML file or drawn with it) have
+  CellDesigner's classes and are read as CellDesigner's are: protein, receptor, ion channel and truncated protein a
+  macromolecule (a truncated protein with the unit truncated, not drawn, so it stays apart from its full protein); gene
+  and RNA a nucleic acid feature with the unit ct:gene or ct:mRNA; simple molecule and ion a simple chemical; a drug a
+  simple chemical when it has a compound identifier (ChEBI, PubChem, KEGG, DrugBank), else an unspecified entity;
+  unknown molecule an unspecified entity; phenotype sbml a phenotype; complex sbml a complex; degradation a source and
+  sink; truncated process the generic process; the unknown logical operator CellDesigner's unknown gate (a ? in yEd,
+  no SBGN glyph). An "active" class gets the state variable active, a "hypothetical" one a dashed border. A residue
+  variable is a state variable of the site its label names (Newt writes the site only, no value); a binding region,
+  which SBGN has no glyph for, is left out and said. Test: `tests/external/newt/sbml/newt-sbml-classes.sbgn` and the
+  four SBML maps among Newt's samples.
+- Arcs with no id (libSBGN's schema asks for one; some files have none) are each read under an id of their own,
+  `arc_e1`, `arc_e2`, ..., the first ids no element of the file has, in the order of the map's arcs, so each stays a
+  line of its own.
 - An equivalence arc between two drawn glyphs (an entity and a tag or terminal) is a plain line.
 - Tags and terminals: a tag is yEd's Tag (a box with a point; plain points right, the style property inverse left,
   the property orientation up or down, SBGN-ML's four orientations), its equivalence arc a plain line. A Process
