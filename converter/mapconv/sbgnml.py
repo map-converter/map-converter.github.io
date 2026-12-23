@@ -531,8 +531,12 @@ def not_pd(m):
     gates = ('and', 'or', 'not', 'equivalence')
     arcs = [(a.get('class'), own.get(a.get('source'), a.get('source')), own.get(a.get('target'), a.get('target')))
             for a in m.findall(S + 'arc')]
+    # a modulation onto a phenotype is PD (the phenotype is the target of modulations, as a process is); an arc
+    # leaving a phenotype is not
+    modulations = ('modulation', 'stimulation', 'catalysis', 'inhibition', 'necessary stimulation')
     between = [c for c, s, t in arcs if c not in ('logic arc', 'equivalence arc') and cls.get(s) not in flows + gates
-               and cls.get(t) not in flows + gates]
+               and cls.get(t) not in flows + gates and not (c in modulations and cls.get(t) == 'phenotype'
+                                                            and cls.get(s) != 'phenotype')]
     many = [g for g, k in cls.items() if k in gates and sum(1 for c, s, t in arcs if s == g and c != 'logic arc') > 1]
     nots = [g for g, k in cls.items() if k == 'not' and sum(1 for c, s, t in arcs if t == g and c == 'logic arc') > 1]
     for n, what in ((len(between), 'line%s between entities (%s)' % ('s' if len(between) > 1 else '', ', '.join(sorted(set(between))))),

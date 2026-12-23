@@ -13,6 +13,9 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-23
 
+- SBGN-ML output: the warning on lines between entities no longer counts a modulation (stimulation, inhibition,
+  catalysis, necessary stimulation) from an entity onto a phenotype, which Process Description allows. A line leaving a
+  phenotype is still counted. The files written are unchanged; only the message.
 - SBGN-ML output: a node's Dev id that differs from the glyph's id written (an id with a character XML ids refuse, as
   `box~2`, written `box_2`; a GraphML whose node ids are not its Dev ids) is kept in the glyph's extension with the other
   properties and read back. Before, it was lost. A file whose Dev ids are the glyphs' ids is unchanged.
