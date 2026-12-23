@@ -11,8 +11,22 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-23
+
+- SBGN-ML output: a node's Dev id that differs from the glyph's id written (an id with a character XML ids refuse, as
+  `box~2`, written `box_2`; a GraphML whose node ids are not its Dev ids) is kept in the glyph's extension with the other
+  properties and read back. Before, it was lost. A file whose Dev ids are the glyphs' ids is unchanged.
+
+
 ## 2026-12-22
 
+- SBGN-ML output: every node property SBGN-ML has no element for (a process's statement and evidence, a compartment
+  named in words, the annotation's full name, synonyms and other databases, a family's members' own properties, any
+  other) is kept in the glyph's extension and read back, so GraphML -> SBGN-ML -> GraphML keeps them. A process's
+  statement is also its notes line, which other SBGN tools show. Before, all were lost. Not in the file for Newt.
+- SBGN-ML output: each glyph is annotated from its own identifiers, and from its name only when it has none. Before,
+  every glyph of a name took the identifiers of the first one drawn, so a protein drawn after its gene of the same name
+  lost its UniProt.
 - SBGN-ML and Newt input: a Newt map of the SBML type (Newt's SBML palette: protein, gene, RNA, simple molecule, ion,
   drug, complex, receptor, ion channel, truncated protein, phenotype, degradation, unknown molecule) is read, each
   class as the SBGN glyph CellDesigner's same class becomes, with its active state and hypothetical border. Before,

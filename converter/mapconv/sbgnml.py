@@ -7,7 +7,7 @@ import math, copy, os, re, urllib.parse
 from lxml import etree
 from . import report
 from .annotation import units as undrawn
-from .annotation import PHENOTYPE_CLASSES, bags as bags_of, from_graphml, from_notes, from_references, kept as keep_links, notes, references, sites
+from .annotation import PHENOTYPE_CLASSES, bags as bags_of, from_graphml, from_notes, from_references, kept as keep_links, notes, of_node, references, sites, uses_links
 from .layout import bends, border, centre, compartment_of, count_line, count_on, count_place, count_text, decorations, own_places, unbent
 from . import newt_layout
 from .celldesigner import COMPOUND
@@ -21,6 +21,12 @@ XH = 'http://www.w3.org/1999/xhtml'
 BQBIOL = 'http://biomodels.net/biology-qualifiers/'
 BQMODEL = 'http://biomodels.net/model-qualifiers/'
 DRAWING = 'https://viewer-source.github.io/ns/drawing'  # an arc's look SBGN-ML has no element for: rounded bends
+# node properties SBGN-ML's own elements carry (identifiers, notes, references, class, clone marker, activity unit) and
+# Dev id (the element's id, in the extension too where the two differ); every other one is kept in the glyph's extension
+# (properties, a property element by name), a family's Member annotation too, as its links hold only the members' identifiers
+HELD = {'ChEBI', 'HGNC', 'HGNC symbol', 'UniProt', 'Members', 'Family', 'PTM', 'Unit of information',
+        'Notes', 'Identifiers', 'References', 'SBGN class', 'SBGN clone', 'SBGN clone label', 'SBGN clone colour',
+        'SBGN unit', 'SBGN unit at', 'Dev id'}
 S, R = '{%s}' % NS, '{%s}' % RENDER
 OLD_RENDER = '{http://projects.eml.org/bcb/sbml/render'  # the render extension before SBML Level 3 (libSBGN's 0.2 examples)
 CLASS = {'Macromolecule': 'macromolecule', 'SimpleChemical': 'simple chemical', 'NucleicAcidFeature': 'nucleic acid feature',
@@ -135,6 +141,11 @@ def shifted(diagram, margin=20):
 UNKNOWN = 'Unknown (a dashed arc)'  # the note of an arc drawn dashed (CellDesigner's unknown catalysis, ...)
 
 
+def extension(g):  # the glyph's one extension, made where it has none
+    x = g.find(S + 'extension')
+    return x if x is not None else etree.SubElement(g, S + 'extension')
+
+
 def note(el, lines):  # lines as the element's notes (xhtml)
     h = etree.SubElement(etree.SubElement(el, S + 'notes'), '{%s}html' % XH, nsmap={None: XH})
     etree.SubElement(h, '{%s}body' % XH).text = '\n'.join(lines)
@@ -166,7 +177,7 @@ def write(diagram, newt=False, af=None):
     N = diagram.nodes
     sv_texts = [t for d in N.values() for t, _, _ in d.states]
     ids = {i: xml_id(i) for i in N}
-    ann = from_graphml(diagram)
+    ann, links = from_graphml(diagram), uses_links(diagram)  # by name: for a glyph with no identifier of its own
     comps = {i for i, d in N.items() if d.kind == 'Compartment'}
     ops = {i for i, d in N.items() if d.kind == 'Operator'}
     hubs = {i for i, d in N.items() if d.kind in PROCESSES} | ops
@@ -299,13 +310,14 @@ def write(diagram, newt=False, af=None):
     def annotate(g, i, d, undrawn, hidden=()):
         if d.kind not in CLASS or d.kind == 'Tag':
             return
-        lines = notes(d.data, undrawn) if d.kind not in PROCESSES else []
-        if lines:  # the family's name, its members' sites, its own sites no state variable holds
+        lines = notes(d.data, undrawn)
+        if lines:  # a process's statement, the family's name, its members' sites, its own sites no state variable holds
             note(g, lines)
         bags = []
         lab = ' '.join(d.labels[0].split()) if d.labels else ''
-        if d.kind not in PROCESSES and lab in ann:
-            family, urns = ann[lab]
+        own = None if d.kind in PROCESSES else of_node(d.data, links) or ann.get(lab)
+        if own:
+            family, urns = own
             uris = identifiers(urns)
             if uris:
                 bags.append((BQBIOL, 'hasVersion' if family else 'is', uris))
@@ -354,12 +366,15 @@ def write(diagram, newt=False, af=None):
         annotate(g, i, d, undrawn, hidden)
         if d.kind == 'Compartment' and d.oval and not newt:  # an oval, in the glyph's extension (SBGN-ML has no shape for a
             # compartment, which the spec lets take any shape; Newt draws every compartment its own way)
-            x_ = g.find(S + 'extension')
-            etree.SubElement(x_ if x_ is not None else etree.SubElement(g, S + 'extension'), '{%s}drawing' % DRAWING, {'shape': 'ellipse'}, nsmap={None: DRAWING})
+            etree.SubElement(extension(g), '{%s}drawing' % DRAWING, {'shape': 'ellipse'}, nsmap={None: DRAWING})
         if d.dashed and d.kind in CLASS and d.kind != 'Compartment':  # hypothetical (CellDesigner's, a dashed border in
             # yEd): SBGN has none, so its mark in the glyph's extension keeps it apart from the real entity
-            x_ = g.find(S + 'extension')
-            etree.SubElement(x_ if x_ is not None else etree.SubElement(g, S + 'extension'), '{%s}drawing' % DRAWING, {'hypothetical': 'true'}, nsmap={None: DRAWING})
+            etree.SubElement(extension(g), '{%s}drawing' % DRAWING, {'hypothetical': 'true'}, nsmap={None: DRAWING})
+        extra = [(k, v) for k, v in d.data.items() if (k not in HELD or k == 'Dev id' and v != ids[i]) and v and not newt]  # the properties SBGN-ML has no
+        if extra:  # element for (a statement, its evidence, a compartment named in words), read back as they were
+            ps = etree.SubElement(extension(g), '{%s}properties' % DRAWING, nsmap={None: DRAWING})  # (Newt keeps none)
+            for k, v in extra:
+                etree.SubElement(ps, '{%s}property' % DRAWING, name=k).text = v
         name = '' if d.kind in PROCESSES or not d.labels else d.labels[0]  # a second label is a unit (N:2)
         if d.kind != 'Operator' and name:
             lab = etree.SubElement(g, S + 'label', text=name)
@@ -923,7 +938,10 @@ def read(path, which=0):
         drawn = [x for c in own if etree.QName(c).localname == 'extension' for x in c.findall('{%s}drawing' % DRAWING)]
         nodes[i].dashed = any(x.get('hypothetical') == 'true' for x in drawn) or bool(sbml and sb.group(2))  # hypothetical, as this writer keeps it
         if kind == 'Compartment':  # an oval: the drawing's shape in the glyph's own extension
-            nodes[i].oval = any(x.get('shape') == 'ellipse' for c in own if etree.QName(c).localname == 'extension' for x in c.findall('{%s}drawing' % DRAWING))
+            nodes[i].oval = any(x.get('shape') == 'ellipse' for x in drawn)
+        for x in (x for c in own if etree.QName(c).localname == 'extension' for x in c.findall('{%s}properties/{%s}property' % (DRAWING, DRAWING))):
+            if x.get('name') and x.text:  # a property as this writer kept it (a statement exact, its note line for display)
+                data[x.get('name')] = x.text
         if kind == 'Tag':  # SBGN-ML's orientation, horizontal (its default) pointing right
             nodes[i].way = g.get('orientation') if g.get('orientation') in ('left', 'right', 'up', 'down') else 'right'
             if cls == 'terminal':

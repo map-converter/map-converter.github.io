@@ -51,6 +51,14 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
 - Hypothetical entities: an entity drawn hypothetical (CellDesigner's hypothetical, a dashed border in yEd) gets, in
   its glyph's extension, `<drawing xmlns="https://viewer-source.github.io/ns/drawing" hypothetical="true"/>`, and is
   read back as hypothetical; SBGN Process Description has no hypothetical mark.
+- Node properties SBGN-ML has no element for (a process's Statement and Evidence, a Compartment named in words, an
+  Activity Flow node's Decision and From, the annotation's Full name or Synonyms, a family's Member annotation, any
+  other): in the glyph's extension, `<properties xmlns="https://viewer-source.github.io/ns/drawing"><property
+  name="Statement">...</property></properties>`, read back as written. A process's Statement is also its notes line
+  `Statement: ...`. Not written for Newt, which keeps no glyph extension.
+- Dev id: the glyph's id. Where the id written differs from it (an id that is no XML id, as `box~2` written `box_2`;
+  ids the GraphML's author keeps apart from yEd's), it is also a property of that name in the glyph's extension, so
+  it comes back as it was; where the two agree, nothing is added.
 - From CellDesigner, the same, from CellDesigner's own geometry (`celldesigner.read(path)`).
 - For Newt, key bends only: a bend stays if leaving it out moves the line by more than
   20 px (`layout.bends`, as for CellDesigner), or the line without it runs through a node it does not
@@ -65,6 +73,7 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
 - Annotation: RDF in each glyph's extension, `bqbiol:is` (a family: `bqbiol:hasVersion`),
   identifiers.org links in Newt's form (`http://identifiers.org/uniprot:P53396`, `CHEBI:16947`,
   `hgnc:115`, `hgnc.symbol:ACLY`), from the same annotation as the CellDesigner writer.
+  Each glyph from its own identifiers; a glyph with none takes those of the first glyph of its name.
 - References (the node property References, `pubmed:12345 doi:10.x/y`, on a process above all): `bqbiol:isDescribedBy`
   in the glyph's extension, one bag per reference, as MINERVA holds a reaction's (`identifiers.org/pubmed:12345`; PubMed,
   DOI and Reactome; others are reported as left out).
@@ -142,6 +151,8 @@ each message list naming the map ("map 2 of 3 in the file (id)"). Test: `tests/s
 - A fill naming a linear gradient: in GraphML yEd's gradient fill, its first stop as `color` and its last as `color2`,
   drawn from the top left corner to the bottom right; in every other output one colour, halfway between the two. A
   radial gradient is read as that one colour too, and a yEd gradient fill (GraphML) gives other outputs that colour.
+- A glyph's `properties` in that namespace: each `property` into the node property of its name, over what the other
+  elements give.
 - An arc whose extension holds `<drawing rounded="true"/>` in that namespace is drawn in GraphML with smoothed bends;
   every other arc sharp.
 - A compartment whose glyph's extension holds `<drawing shape="ellipse"/>` in that namespace is drawn as an ellipse:
@@ -276,7 +287,7 @@ The files for Newt of every Atlas map, and the way back as GraphML for yEd, are 
 
 ## Notes
 
-A glyph's `<notes>` (XHTML body) carries the family name and the members' sites, the same lines as in
+A process's `<notes>` carries its statement (`Statement: ...`). A glyph's `<notes>` (XHTML body) carries the family name and the members' sites, the same lines as in
 CellDesigner (docs/CELLDESIGNER.md, Notes), and the entity's own sites that no state variable holds (`PTM: ...`); read
 back into Family, Member annotation and PTM. Every other line (a person's free text, `url:`, `Synonyms:`, a database's
 blocks) is read into the GraphML property Notes, as read, and written back after those lines; a line break (`<br/>`) or a

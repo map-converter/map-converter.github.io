@@ -159,9 +159,10 @@ def drawn_units(text):
 
 
 def notes(p, undrawn=(), drawn=()):
-    # what MIRIAM cannot hold, as note lines: a family's name ("Family: ERK1/2"), its members' sites
+    # what MIRIAM cannot hold, as note lines: a process's statement, a family's name ("Family: ERK1/2"), its members' sites
     # ('MAPK3: P@T202 P@Y204') and the entity's own sites no state variable holds ('PTM: P@Y1189 P@Y1190')
-    lines = ['Family: ' + ' '.join(p['Family'].split())] if p.get('Family') else []
+    lines = ['Statement: ' + ' '.join(p['Statement'].split())] if p.get('Statement') else []  # a process's, for tools that show notes
+    lines += ['Family: ' + ' '.join(p['Family'].split())] if p.get('Family') else []
     lines += ['PTM: ' + ' '.join(undrawn)] if undrawn else []
     # units not drawn, on one line: CellDesigner keeps only the first line of a complex member's note
     lines += ['Unit of information: ' + '; '.join(units(p))] if units(p) else []
@@ -180,8 +181,8 @@ def from_notes(text, p):
     out, free = dict(p), []
     for line in (text or '').splitlines():
         k, _, v = line.strip().partition(': ')
-        if k == 'Family' and v:
-            out['Family'] = v
+        if k in ('Statement', 'Family') and v:
+            out[k] = v
         elif k == 'PTM' and v and all(re.fullmatch(r'[^@\s]*@\S+', x) for x in v.split()):  # sites only, not free text
             out['PTM'] = '\n'.join(dict.fromkeys((out.get('PTM') or '').split() + v.split()))
         elif k == 'Unit of information' and v:
