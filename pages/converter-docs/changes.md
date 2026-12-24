@@ -11,6 +11,12 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-24
+
+- Annotation: a node whose label has no row in the table and no single HGNC match keeps no identifiers from an
+  earlier record. Before, a node copied from another map kept that map's HGNC, HGNC symbol and UniProt or ChEBI, so a
+  generic 26S proteasome was annotated as another protein. The identifiers removed are listed.
+
 ## 2026-12-23
 
 - SBGN-ML output: the warning on lines between entities no longer counts a modulation (stimulation, inhibition,

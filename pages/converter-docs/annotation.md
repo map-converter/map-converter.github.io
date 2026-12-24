@@ -55,8 +55,10 @@ per member: HGNC, HGNC symbol, UniProt, and the member's sites, PTM, kept from
 the node's earlier record). The node property PTM is not touched. The fields of
 earlier runs (names, function, cross-references, Note) and the node and edge
 URLs are removed. It warns when a protein label is not a symbol or alias of its
-gene, and lists labels left without annotation. Labels and geometry are not
-changed; check with the comparison in the map README.
+gene, and lists labels left without annotation. A node left without annotation
+keeps no identifiers from an earlier record (values copied with a node from
+another map would name another entry); those removed are listed. Labels and
+geometry are not changed; check with the comparison in the map README.
 
 ## 3. Publish
 
