@@ -190,7 +190,7 @@ def write(diagram, newt=False, af=None):
         s, t, pts, s_at, t_at = a.source, a.target, list(a.points), a.source_at, a.target_at
         given = (s_at, t_at)  # the ends as the map gives them: a process's or gate's port kept (below)
         if a.head is None and N[s].kind == 'Tag' and N[t].kind == 'Tag':
-            report.say('left out', 'arc %s: a line between two tags has no SBGN form, left out' % a.id); continue
+            report.say('left out', 'arc %s (%s): a line between two tags has no SBGN form, left out' % (a.id, a.head or 'consumption')); continue
         if a.head is None and (N[s].kind == 'Tag') != (N[t].kind == 'Tag'):  # a tag's line: an equivalence arc, from the entity
             if N[s].kind == 'Tag':
                 s, t, pts, s_at, t_at, given = t, s, pts[::-1], t_at, s_at, given[::-1]

@@ -231,6 +231,13 @@ def checked(m):
     return m
 
 
+def arc_kind(N, e):
+    # an arc's kind in the words of the count check (count.py): its head, a consumption, or a gate's logic arc
+    if e.head:
+        return e.head
+    return 'logic arc' if 'Operator' in (N[e.source].kind, N[e.target].kind) else 'consumption'
+
+
 def name(N, n):
     # a node as found on the drawing: its label, a complex without one by its members, else its kind
     if N[n].labels and N[n].labels[0]:
@@ -242,7 +249,8 @@ def name(N, n):
 def elements(m, found):
     # each problem's element by its id and as it is found on the drawing: a node by its name, an arc by its ends
     N, arcs = m.nodes, {e.id: e for e in m.arcs}
-    what = lambda i: name(N, i) if i in N else 'arc %s → %s' % (name(N, arcs[i].source), name(N, arcs[i].target))
+    what = lambda i: name(N, i) if i in N else '%s arc %s → %s' % (arc_kind(N, arcs[i]), name(N, arcs[i].source),
+                                                                     name(N, arcs[i].target))
     return ['%s (%s)' % (i, what(i)) for i, _ in found]
 
 
@@ -277,8 +285,8 @@ def joined(m):
     for e in m.arcs:
         j = to_complex(nodes, e)
         if j is not e and j is not None and (j.source, j.target, j.head) in ends:  # the complex has that arc already
-            report.say('left out', '%s (arc %s → %s): drawn to a member, the same arc as its complex\'s, left out' % (
-                e.id, name(nodes, e.source), name(nodes, e.target)))
+            report.say('left out', '%s (%s arc %s → %s): drawn to a member, the same arc as its complex\'s, left out' % (
+                e.id, arc_kind(nodes, e), name(nodes, e.source), name(nodes, e.target)))
             continue
         if j is not None:
             ends.add((j.source, j.target, j.head))
@@ -302,12 +310,13 @@ def to_complex(N, e):
         return e
     lab = lambda n: name(N, n)
     if (s or e.source) == (t or e.target):  # between two parts of one complex, or a part and its complex
-        report.say('left out', '%s (arc %s → %s): within the complex %s, left out' % (e.id, lab(e.source), lab(e.target), lab(s or t)))
+        report.say('left out', '%s (%s arc %s → %s): within the complex %s, left out' % (
+            e.id, arc_kind(N, e), lab(e.source), lab(e.target), lab(s or t)))
         return None
     for member, c in ((e.source, s), (e.target, t)):
         if c:
-            report.say('changed', '%s (arc %s → %s): drawn to %s, a member of %s, joined to the complex' % (
-                e.id, lab(e.source), lab(e.target), lab(member), lab(c)))
+            report.say('changed', '%s (%s arc %s → %s): drawn to %s, a member of %s, joined to the complex' % (
+                e.id, arc_kind(N, e), lab(e.source), lab(e.target), lab(member), lab(c)))
     return replace(e, source=s or e.source, target=t or e.target,
                    source_at=(0.0, 0.0) if s else e.source_at, target_at=(0.0, 0.0) if t else e.target_at)
 

@@ -18,6 +18,10 @@ Changes inside the code that leave every file the same are listed only when they
 - CellDesigner and SBML: a process's free-text notes (a reaction's notes in CellDesigner, a process glyph's in SBGN-ML,
   the property Notes in GraphML) are kept every way. Before, CellDesigner's were not read and none were written to
   CellDesigner or SBML (the PD map's autophagy submap: its reactions' PubMed numbers typed in the notes).
+- Messages: a line on one arc (left out within a complex, joined to a complex, a rule problem) names the arc's kind,
+  "e1 (inhibition arc A → B)", and the count check takes it as explaining only a loss of that kind, as many arcs as
+  such lines. Before, any one of them explained a difference of any arc kind and size, and a joined arc any change in
+  the number of complexes.
 
 ## 2026-12-24
 

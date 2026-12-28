@@ -464,13 +464,20 @@ def words_of(kind):
     return WORDS.get(kind, ()) + ((f.one, f.many) + f.words if f and kind not in WORDS else ())
 
 
-def explained(kind, gain, only, said):
-    # whether a message of the conversion names this kind's difference by the kind's words, or a name on one side
-    # only: a loss by a left out line (or a rule problem) or a line that joins, splits or rewrites; a gain by such a
-    # line only (a changed one, or a left out one that says what was written in its place)
+ARCS = MODIFIERS + (FLUX, 'logic arc', 'other arc')
+LINE_MARKS = ('coloured line', 'dashed line')
+ONE_ARC = re.compile(r'^arc \S+|\((?:[a-z]+ )+arc ')  # a message on one arc: 'arc e2 (...)', 'e2 (inhibition arc A → B)'
+
+
+def explained(kind, gain, only, said, n=1):
+    # whether a message of the conversion names this kind's difference (n, its size) by the kind's words, or a name on
+    # one side only: a loss by a left out line (or a rule problem) or a line that joins, splits or rewrites; a gain by
+    # such a line only (a changed one, or a left out one that says what was written in its place). A message on one arc
+    # explains only its own kind, and as many of them as the difference; it never explains a node's kind
     words_ = words_of(kind) + ((kind, 'gate', 'operator') + LOST_ARCS if kind in MODIFIERS else ()) + (
-        LOST_ARCS if kind in (FLUX, 'logic arc', 'coloured line', 'dashed line') else ())
+        LOST_ARCS if kind in (FLUX, 'logic arc') + LINE_MARKS else ())
     has = lambda w, t: re.search(r'(?<!\w)%s' % re.escape(w), t) is not None  # a word's start, not inside another word
+    arcs = 0  # messages on one arc of this kind
     for k, m in said:
         t = (m or '').lower()
         rewrite = k in ('changed', 'left out') and any(w in t for w in JOINED)
@@ -478,14 +485,15 @@ def explained(kind, gain, only, said):
             continue
         if kind in ('other', 'other arc'):  # what the count cannot name (another palette's shapes): any loss said
             return True
-        if kind in ('coloured line', 'dashed line') and not gain and 'joined' in t:  # lines joined: fewer lines, their marks
+        if kind in LINE_MARKS and not gain and ('joined' in t or ONE_ARC.search(t)):  # lines joined or left out: their marks
             return True
-        if any(has(w, t) for w in words_) or any(len(n) > 2 and has(n.lower(), t) for n in only):
+        if ONE_ARC.search(t):
+            if kind in ARCS and (any(has(w, t) for w in words_) or any(len(x) > 2 and has(x.lower(), t) for x in only)):
+                arcs += 1
+            continue
+        if any(has(w, t) for w in words_) or any(len(x) > 2 and has(x.lower(), t) for x in only):
             return True
-        if k in ('problem', 'left out') and ('(arc ' in t or t.startswith('arc ') and 'not converted' in t) and \
-                kind in MODIFIERS + (FLUX, 'logic arc', 'coloured line', 'dashed line'):  # an arc left out, its marks with it
-            return True
-    return False
+    return arcs >= max(n, 1)
 
 
 def joined_tags(c):
@@ -517,7 +525,7 @@ def check(source, text, said=(), which=0):
             line += ' (%s)' % '; '.join(['input only: ' + ', '.join(dict.fromkeys(v for v in x if v))] * any(x) +
                                         ['output only: ' + ', '.join(dict.fromkeys(v for v in y if v))] * any(y))
         row = rules.COUNTED.get(k)
-        ok = explained(k, m > n or bool(y) and not x, only, said)
+        ok = explained(k, m > n or bool(y) and not x, only, said, abs(m - n))
         if ok:
             out.append(('summary', line + ', as said above'))
         elif k in MARKS and row and way and row.code(way) == 'M' and m < n:

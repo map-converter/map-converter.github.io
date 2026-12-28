@@ -39,7 +39,8 @@ colour) is said as `left out`, ending "(count check)".
 
 A difference that another message of the same file names (a `left out` line for a loss, a `changed` or `left out` line
 that joins, splits or rewrites) is listed as a summary ending "as said above"; one that no message names is a `check` message,
-shown in red. A CellDesigner file is also checked for its two layers: a reaction whose reactants, products or modifiers
+shown in red. A message on one arc names its kind ("e1 (inhibition arc A → B): within the complex AB, left out") and
+explains only a difference of that kind, and only as many arcs as such messages name, never a count of nodes. A CellDesigner file is also checked for its two layers: a reaction whose reactants, products or modifiers
 differ between the SBML core (what MINERVA and SBML tools read) and the CellDesigner annotation (what CellDesigner
 reads) is a `check` message. Not counted: GraphML (marked), GraphML (corrected) and GraphML (standard sizes), in the
 input's own format; SBGN-ML (for Newt), beside SBGN-ML; SBML-qual, another model. An SBML file is counted by its
