@@ -11,6 +11,11 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-28
+
+- CellDesigner output: an association or dissociation keeps the bends of its lines, each arm's as its own edit points,
+  in every layout but straight. Before, they were dropped and said, so the arms ran straight to the meeting point.
+
 ## 2026-12-24
 
 - Annotation: a node whose label has no row in the table and no single HGNC match keeps no identifiers from an

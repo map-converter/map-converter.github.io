@@ -729,8 +729,21 @@ def draw(diagram, ents, members, label, advanced, held=False):
         three = [e.source for e in ins] + [e.target for e in outs]
         assoc, sq = cls == 'association', cen(p)
         one = three[2] if assoc else three[0]
-        R = rim(box[one], N[one].kind in ROUND, cen(one), sq)
+        # each arm's route from the meeting point out to its species (advanced: yEd's significant bends; the point
+        # the two other arms share in the input, as read() gives it, is the meeting point itself, not a bend)
+        es = ins + outs
+        out = [route(p, e.points if e in outs else e.points[::-1]) if advanced else [] for e in es]
+        two = (0, 1) if assoc else (1, 2)
+        near = [out[k][0] for k in two if out[k]]
+        if len(near) == 2 and math.dist(*near) <= 1:
+            for k in two: out[k] = out[k][1:]
+        s_ = 2 if assoc else 0
+        sb = layout.bends([sq] + out[s_] + [cen(one)]) if out[s_] else []
+        # CellDesigner draws the square midway on the single arm's first piece from the point (tShapeIndex 0): the
+        # point is the mirror of that piece's far end (its first bend, else the species' rim) through the process
+        R = sb[0] if sb else rim(box[one], N[one].kind in ROUND, cen(one), sq)
         J = (2 * sq[0] - R[0], 2 * sq[1] - R[1])
+        arms = [sb if k == s_ else (layout.bends([J] + out[k] + [cen(three[k])]) if out[k] else []) for k in range(3)]
         L = math.hypot(sq[0] - R[0], sq[1] - R[1])
         if L < 1:
             say and report.say('left out', 'process %s: %s on its species, written as a state transition' % (p, cls))
@@ -747,8 +760,10 @@ def draw(diagram, ents, members, label, advanced, held=False):
             dx, dy = J[0] - O[0], J[1] - O[1]
             at = ((dx * (Y[1] - O[1]) - dy * (Y[0] - O[0])) / det, ((X[0] - O[0]) * dy - (X[1] - O[1]) * dx) / det)
         u = ((sq[0] - R[0]) / L, (sq[1] - R[1]) / L)  # from the single species to the square
+        # each arm's bends from the point out, in the frame point -> its species (read() reads them back so)
+        bends = [[to_frame(J, cen(three[k]), q) for q in arms[k]] for k in range(3)]
         return {'type': 'HETERODIMER_ASSOCIATION' if assoc else 'DISSOCIATION', 'at': at, 'arm': 2 if assoc else 0,
-                'f': (-u[0], -u[1]) if assoc else u}
+                'f': (-u[0], -u[1]) if assoc else u, 'bends': bends}
     return Drawing(box, front, size, cen, lines, geometry, modifier, side, attach, yed, placed, anchored, link, spots, reduced, tee)
 
 

@@ -563,9 +563,10 @@ top left kept. Nothing else changes (the published files are edited by hand).
   for arcs without a process, HETERODIMER_ASSOCIATION and DISSOCIATION for SBGN's association (two reactants, one
   product) and dissociation (one reactant, two products): three arms to the species' centres meeting at a point, the
   point (the edit point, in the frame of the three species) put so that CellDesigner draws the process midway on the
-  single arm where the map has it, the arms straight (num0, num1, num2 0, tShapeIndex 0, as most of CellDesigner's own
-  files), a modifier on the single arm (targetLineIndex 2,n for an association, 0,n for a dissociation). Bends beyond
-  the meeting point are dropped and said; an association of three reactants stays a state transition. No ION: every
+  single arm where the map has it (tShapeIndex 0), a modifier on the single arm (targetLineIndex 2,n for an
+  association, 0,n for a dissociation). Each arm's bends are its own edit points (num0, num1, num2, in the frame of the
+  point and that arm's species), straight in the straight layout; with bends on the single arm the point lies on the
+  line from its first bend through the process. An association of three reactants stays a state transition. No ION: every
   metabolite is SIMPLE_MOLECULE (SBGN has only simple chemical); an ION in a file is an error to fix. The
   converter writes none of the others (atlas set checked: classes PROTEIN,
   COMPLEX, SIMPLE_MOLECULE, GENE, RNA, PHENOTYPE, DEGRADED only).

@@ -617,13 +617,6 @@ def write(diagram, ann, layout='straight'):
         if not e.dashed: return t
         if t not in UNKNOWN: report.say('left out', 'arc %s: dashed mark of %s dropped, written solid (CellDesigner has no unknown form)' % (e.id, t))
         return UNKNOWN.get(t, t)
-    def arms_bent(ins, outs):
-        # bends beyond the meeting point: the two arms' lines may share one bend (the point, as read() gives it), the
-        # single arm none
-        two, one = (ins, outs) if len(ins) == 2 else (outs, ins)
-        ends = [e.points[-1 if e in ins else 0] for e in two if e.points]
-        return bool(one[0].points or any(len(e.points) > 1 for e in two) or (len(ends) == 2 and math.dist(*ends) > 1))
-    bent = 0  # three-arm reactions whose arms had bends beyond the meeting point
     lr = etree.SubElement(model, 'listOfReactions')
     n_ref = [0]
     def ref(parent, tag, i, count=None):
@@ -656,11 +649,14 @@ def write(diagram, ann, layout='straight'):
             for lst, tag, es, end in (('baseReactants', 'baseReactant', ins, 'source'), ('baseProducts', 'baseProduct', outs, 'target')):
                 l = sub(x, lst)
                 for e in es: sub(l, tag, species=spec(getattr(e, end)), alias='sa_' + sid(getattr(e, end)))
+            # each arm's bends (num0..2, in the arms' order) before the meeting point, a line direction per piece
             ld = sub(sub(x, 'connectScheme', connectPolicy='direct'), 'listOfLineDirection')
-            for k in range(3): sub(ld, 'lineDirection', arm=k, index=0, value='unknown')
-            sub(x, 'editPoints', '%s,%s' % tee['at'], num0=0, num1=0, num2=0, tShapeIndex=0)
+            arms = tee['bends']
+            for k in range(3):
+                for j in range(len(arms[k]) + 1): sub(ld, 'lineDirection', arm=k, index=j, value='unknown')
+            sub(x, 'editPoints', ' '.join('%s,%s' % q for q in [q for a in arms for q in a] + [tee['at']]),
+                **{'num%d' % k: len(arms[k]) for k in range(3)}, tShapeIndex=0)
             sub(x, 'line', **pen((ins + outs)[0]))
-            bent += layout != 'straight' and arms_bent(ins, outs)
         else:
             sub(x, 'reactionType', REACTION.get(N[p].kind, 'STATE_TRANSITION'))
             br = sub(sub(x, 'baseReactants'), 'baseReactant', species=spec(r_), alias='sa_' + sid(r_)); ra and sub(br, 'linkAnchor', position=ra)
@@ -727,9 +723,6 @@ def write(diagram, ann, layout='straight'):
                 for m in gate_in[e.source]: ref(lm_, 'modifierSpeciesReference', m)
         left = [e for e in E if p in (e.source, e.target) and e.id not in {f.id for f in ins + outs + mods + gates}]
         if left: report.say('left out', 'process %s: edges not converted: %s' % (p, ', '.join(e.id for e in left)))
-    if bent:
-        report.say('left out', 'associations and dissociations: the bends of their lines dropped on %d, as CellDesigner\'s '
-                   'three-arm reactions drawn straight' % bent)
     cd_layout.say_places(drawing, label)
     # arcs between two entities (no process: reduced notation, e.g. a stimulation of a phenotype)
     for e in E:
