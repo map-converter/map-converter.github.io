@@ -7,7 +7,7 @@ import os, re
 from collections import defaultdict
 from lxml import etree
 from . import report, sbgnml
-from .annotation import kept
+from .annotation import kept, notes as note_lines
 from .model import Map, Node, Arc
 from .layout import count_text
 from .sbgnml import colour, urn
@@ -761,7 +761,13 @@ def write(diagram):
         lr = model.find('listOfReactions')
         el = E(lr if lr is not None else E(model, 'listOfReactions'), 'reaction', id=r, reversible='true' if rev else 'false',
                fast='false', sboTerm='SBO:' + PROCESS_SBO[cls(p)])
-        cited(el, N.get(node_of.get(p)), used)
+        d = N.get(node_of.get(p))
+        lines = note_lines(d.data) if d is not None else []
+        if lines:  # the process's statement and free text, before the annotation
+            body = etree.SubElement(etree.SubElement(el, 'notes'), '{%s}body' % sbgnml.XH, nsmap={None: sbgnml.XH})
+            for line in lines:
+                etree.SubElement(body, '{%s}p' % sbgnml.XH).text = line
+        cited(el, d, used)
         refs = []
         for lst in ('listOfReactants', 'listOfProducts', 'listOfModifiers'):
             mine = [x for x in items if x[0] == lst]

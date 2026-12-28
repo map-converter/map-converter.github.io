@@ -641,6 +641,11 @@ def write(diagram, ann, layout='straight'):
         side_of = lambda pt: drawing.side(g, pt)
         rx = etree.SubElement(lr, 'reaction', metaid='re_' + sid(p), id='re_' + sid(p))
         if not reversible: rx.set('reversible', 'false')  # true is the SBML default; CellDesigner then leaves it out
+        said = notes(N[p].data)
+        if said:  # the process's statement and free text, as CellDesigner keeps a reaction's notes (before the annotation)
+            h = etree.SubElement(etree.SubElement(rx, 'notes'), '{%s}html' % XH, nsmap={None: XH})
+            etree.SubElement(etree.SubElement(h, '{%s}head' % XH), '{%s}title' % XH)
+            etree.SubElement(h, '{%s}body' % XH).text = ''.join(l + '\n' for l in said)
         an = etree.SubElement(rx, 'annotation')
         x = sub(an, 'extension')
         described(an, 're_' + sid(p), N[p])
@@ -1157,6 +1162,7 @@ def read(path):
             report.say('left out', 'reaction %s (%s): %d base reactants, %d base products, left out' % (rid, typ, len(br), len(bp))); continue
         S = 18.0  # the process size in the atlas yEd maps
         data = {'References': refs(rx)} if refs(rx) else {}
+        data = from_notes(note(rx), data)  # the reaction's notes: its statement, the rest as free text
         if typ in BINDING and rx.get('reversible') == 'false':  # the author's choice of a non-covalent binding kept as SBGN's
             data['SBGN class'] = BINDING[typ]  # glyph (DRAWN_AS), drawn as a process here; reversible: a process (SBGN's are irreversible)
         nodes[rid] = Node(id=rid, kind=PROCESS.get(typ, 'Process'), box=(sq[0] - S / 2, sq[1] - S / 2, S, S), labels=[''], data=data)

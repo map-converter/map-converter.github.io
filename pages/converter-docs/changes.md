@@ -15,6 +15,9 @@ Changes inside the code that leave every file the same are listed only when they
 
 - CellDesigner output: an association or dissociation keeps the bends of its lines, each arm's as its own edit points,
   in every layout but straight. Before, they were dropped and said, so the arms ran straight to the meeting point.
+- CellDesigner and SBML: a process's free-text notes (a reaction's notes in CellDesigner, a process glyph's in SBGN-ML,
+  the property Notes in GraphML) are kept every way. Before, CellDesigner's were not read and none were written to
+  CellDesigner or SBML (the PD map's autophagy submap: its reactions' PubMed numbers typed in the notes).
 
 ## 2026-12-24
 

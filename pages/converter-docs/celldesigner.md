@@ -791,6 +791,10 @@ lines, ACSN's `Identifiers_begin:` blocks) is read into the GraphML property Not
 after the lines above, so it goes through SBGN-ML, GraphML and SBML too. On a complex member it is cut to its first
 line by CellDesigner's own save, as the units were.
 
+A reaction's notes are read the same way: a `Statement:` line into the process's statement, every other line into its
+property Notes, and both written back into the reaction's SBML notes (and into the reaction's notes in SBML, the
+glyph's notes in SBGN-ML).
+
 ## A species' location without a drawn compartment
 
 Whether a map without compartment boxes can still tell NRF2 in the cytoplasm from NRF2 in the nucleus. Two files,
