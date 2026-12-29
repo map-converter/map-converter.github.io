@@ -56,9 +56,12 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
   other): in the glyph's extension, `<properties xmlns="https://viewer-source.github.io/ns/drawing"><property
   name="Statement">...</property></properties>`, read back as written. A process's Statement is also its notes line
   `Statement: ...`. Not written for Newt, which keeps no glyph extension.
+- An arc's own properties (yEd's edge data, a Description): in the arc's extension, as a glyph's properties, read
+  back as written. Not written for Newt.
 - Dev id: the glyph's id. Where the id written differs from it (an id that is no XML id, as `box~2` written `box_2`;
   ids the GraphML's author keeps apart from yEd's), it is also a property of that name in the glyph's extension, so
-  it comes back as it was; where the two agree, nothing is added.
+  it comes back as it was; where the two agree, nothing is added. A node with no Dev id whose id is no XML id (yEd's
+  nested `n1::n0`, written `n1__n0`) gets its own id as Dev id the same way.
 - From CellDesigner, the same, from CellDesigner's own geometry (`celldesigner.read(path)`).
 - For Newt, key bends only: a bend stays if leaving it out moves the line by more than
   20 px (`layout.bends`, as for CellDesigner), or the line without it runs through a node it does not
@@ -74,8 +77,8 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
   identifiers.org links in Newt's form (`http://identifiers.org/uniprot:P53396`, `CHEBI:16947`,
   `hgnc:115`, `hgnc.symbol:ACLY`), from the same annotation as the CellDesigner writer.
   Each glyph from its own identifiers; a glyph with none takes those of the first glyph of its name.
-- References (the node property References, `pubmed:12345 doi:10.x/y`, on a process above all): `bqbiol:isDescribedBy`
-  in the glyph's extension, one bag per reference, as MINERVA holds a reaction's (`identifiers.org/pubmed:12345`; PubMed,
+- References (the node property References, `pubmed:12345 doi:10.x/y`, on a process or a logic gate above all):
+  `bqbiol:isDescribedBy` in the glyph's extension, one bag per reference, as MINERVA holds a reaction's (`identifiers.org/pubmed:12345`; PubMed,
   DOI and Reactome; others are reported as left out).
 - Sites, as drawn: a state variable that shows its site (`P@S1177`) is written with it, `<state value="P"
   variable="S1177"/>`, and every SBGN tool draws P@S1177. A state variable drawn with its value only (`P`) takes its
@@ -83,7 +86,9 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
   is written with its value only, `<state value="P"/>`, the site kept as an RDF link on its glyph,
   `bqbiol:hasProperty` `urn:sbgn:site:<state variable id>:P@S1177`, so other tools draw P as the map does and keep the
   site (Newt keeps such links and drops a glyph's notes). The sites no circle takes (more sites than circles) go into
-  the glyph's notes as `PTM: P@Y1190 P@Y999`, so no site is lost.
+  the glyph's notes as `PTM: P@Y1190 P@Y999`, so no site is lost. A PTM line with no site (`Ub`, its circle drawn)
+  has no site or link to go to: then the property PTM is also kept as it is in the glyph's extension, with the other
+  properties, and read back over the sites (not for Newt).
 - The map has `language="process description"`, not `version`: libsbgn's schema lists no PD
   version after 1.3.
 
@@ -152,7 +157,7 @@ each message list naming the map ("map 2 of 3 in the file (id)"). Test: `tests/s
   drawn from the top left corner to the bottom right; in every other output one colour, halfway between the two. A
   radial gradient is read as that one colour too, and a yEd gradient fill (GraphML) gives other outputs that colour.
 - A glyph's `properties` in that namespace: each `property` into the node property of its name, over what the other
-  elements give.
+  elements give; an arc's into its own properties, written to GraphML as the edge's data.
 - An arc whose extension holds `<drawing rounded="true"/>` in that namespace is drawn in GraphML with smoothed bends;
   every other arc sharp.
 - A compartment whose glyph's extension holds `<drawing shape="ellipse"/>` in that namespace is drawn as an ellipse:

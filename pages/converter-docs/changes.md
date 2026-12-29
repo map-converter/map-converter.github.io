@@ -11,6 +11,19 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-29
+
+- SBGN-ML output: a logic gate's References are written as its annotation (`bqbiol:isDescribedBy`, one bag each), as
+  a process's, and read back. Before, a gate's references were written nowhere, so GraphML -> SBGN-ML -> GraphML lost
+  them.
+- SBGN-ML and GraphML: a line's own properties (yEd's edge data, as a Description) are kept: read from GraphML, written
+  into the arc's extension in SBGN-ML and back to GraphML as the edge's data. Before, they were dropped on reading.
+- SBGN-ML output: a PTM line with no site (`Ub` beside `Ac@K70`) is kept: the property PTM goes as it is into the
+  glyph's extension and is read back. Before, the line was lost on the way back, its circle kept.
+- SBGN-ML output: a node inside a group of a yEd map (id `n1::n0`, written `n1__n0`, as XML ids take no colon) keeps
+  its yEd id as its Dev id, read back, so a table that names nodes by yEd's ids still finds them. Before, only a Dev
+  id the GraphML held was kept.
+
 ## 2026-12-28
 
 - CellDesigner output: an association or dissociation keeps the bends of its lines, each arm's as its own edit points,

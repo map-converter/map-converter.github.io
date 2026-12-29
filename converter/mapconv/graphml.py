@@ -131,6 +131,7 @@ def read(path):
     root = etree.parse(path).getroot()
     res = {r.get('id'): r for r in root.iter(Y + 'Resource')}
     names = {k.get('id'): k.get('attr.name') for k in root.findall('g:key', NS) if k.get('for') == 'node' and k.get('attr.name')}
+    enames = {k.get('id'): k.get('attr.name') for k in root.findall('g:key', NS) if k.get('for') == 'edge' and k.get('attr.name')}
     nodes, subs = {}, set()
     for n in root.iter('{%s}node' % NS['g']):
         gn = realizer(n)
@@ -220,6 +221,8 @@ def read(path):
                         line=(lambda c: c if c != '#000000' else None)((pl.find('y:LineStyle', NS).get('color') or '#000000').upper()[:7]),
                         weight=(lambda w: w if w != 1 else None)(float(pl.find('y:LineStyle', NS).get('width') or 1)),
                         count=lab.text if lab is not None else None,
+                        data={enames[x.get('key')]: x.text.strip() for x in e.findall('g:data', NS)
+                              if x.get('key') in enames and (x.text or '').strip()},
                         rounded=pl.find('y:BendStyle', NS) is not None and pl.find('y:BendStyle', NS).get('smoothed') == 'true',
                         curve=float(pl.get('straightness', '0.1')) if pl.tag == Y + 'QuadCurveEdge' else None))
         if lab is not None and lab.get('modelPosition') in ('scentr', 'tcentr'):  # a cardinality moved along its line (count_on)
@@ -341,6 +344,9 @@ def write(diagram, soft=False, drawn=False):
     root = etree.Element(G + 'graphml', nsmap={None: NS['g'], 'y': NS['y'], 'yed': 'http://www.yworks.com/xml/yed/3'})
     for k, name in enumerate(names):
         etree.SubElement(root, G + 'key', {'attr.name': name, 'attr.type': 'string', 'for': 'node', 'id': 'd%d' % k})
+    enames = list(dict.fromkeys(k for a in diagram.arcs for k in a.data))  # a line's own properties (yEd's edge data)
+    for k, name in enumerate(enames):
+        etree.SubElement(root, G + 'key', {'attr.name': name, 'attr.type': 'string', 'for': 'edge', 'id': 'de%d' % k})
     for kid, f, y in (('ng', 'node', 'nodegraphics'), ('res', 'graphml', 'resources'), ('eg', 'edge', 'edgegraphics')):
         etree.SubElement(root, G + 'key', {'for': f, 'id': kid, 'yfiles.type': y})
     resources, rid, size = [], {}, {}
@@ -481,6 +487,9 @@ def write(diagram, soft=False, drawn=False):
             continue
         e = copy.deepcopy(arc)
         e.set('id', a.id); e.set('source', a.source); e.set('target', a.target)
+        for k, name in reversed(list(enumerate(enames))):
+            if a.data.get(name):
+                x = etree.Element(G + 'data', key='de%d' % k); x.text = a.data[name]; e.insert(0, x)
         pl = e.find('.//y:PolyLineEdge', NS)
         yp = pl.find('y:Path', NS)
         for k, v in zip(('sx', 'sy', 'tx', 'ty'), a.source_at + a.target_at):

@@ -308,14 +308,14 @@ def write(diagram, newt=False, af=None):
                 etree.SubElement(bag, '{%s}li' % RDF, {'{%s}resource' % RDF: u})
 
     def annotate(g, i, d, undrawn, hidden=()):
-        if d.kind not in CLASS or d.kind == 'Tag':
+        if d.kind not in CLASS and d.kind != 'Operator' or d.kind == 'Tag':  # a gate keeps its references, as a process
             return
         lines = notes(d.data, undrawn)
         if lines:  # a process's statement, the family's name, its members' sites, its own sites no state variable holds
             note(g, lines)
         bags = []
         lab = ' '.join(d.labels[0].split()) if d.labels else ''
-        own = None if d.kind in PROCESSES else of_node(d.data, links) or ann.get(lab)
+        own = None if d.kind in PROCESSES + ('Operator',) else of_node(d.data, links) or ann.get(lab)
         if own:
             family, urns = own
             uris = identifiers(urns)
@@ -371,6 +371,10 @@ def write(diagram, newt=False, af=None):
             # yEd): SBGN has none, so its mark in the glyph's extension keeps it apart from the real entity
             etree.SubElement(extension(g), '{%s}drawing' % DRAWING, {'hypothetical': 'true'}, nsmap={None: DRAWING})
         extra = [(k, v) for k, v in d.data.items() if (k not in HELD or k == 'Dev id' and v != ids[i]) and v and not newt]  # the properties SBGN-ML has no
+        if i != ids[i] and not d.data.get('Dev id') and not newt:  # an id XML refuses (yEd's nested n1::n0, written n1__n0)
+            extra.append(('Dev id', i))  # as the node's Dev id, so what names the node by it (a curation table) still finds it
+        if any('@' not in x for x in (d.data.get('PTM') or '').split()) and not newt:  # a line with no site (Ub): no site or
+            extra.append(('PTM', d.data['PTM']))  # link holds it, so the property as it is, read back over the sites
         if extra:  # element for (a statement, its evidence, a compartment named in words), read back as they were
             ps = etree.SubElement(extension(g), '{%s}properties' % DRAWING, nsmap={None: DRAWING})  # (Newt keeps none)
             for k, v in extra:
@@ -504,6 +508,10 @@ def write(diagram, newt=False, af=None):
             # its next points the bend points of yEd's Quadratic curve
             look = {'curve': repr(float(a.curve))} if a.curve is not None else {'rounded': 'true'}
             etree.SubElement(etree.SubElement(e, S + 'extension'), '{%s}drawing' % DRAWING, look, nsmap={None: DRAWING})
+        if a.data and not newt:  # the line's own properties (a description, its references), as a glyph's
+            ps = etree.SubElement(extension(e), '{%s}properties' % DRAWING, nsmap={None: DRAWING})
+            for k, v in a.data.items():
+                etree.SubElement(ps, '{%s}property' % DRAWING, name=k).text = v
         if a.count and cls in ('consumption', 'production'):  # its cardinality, a glyph of the arc beside it
             drawn = [p0] + pts + [p1]  # the line as written, from the entity: a reader measures the place on it
             x, y, w, h = count_on(drawn[::-1] if N[s].kind in PROCESSES else drawn, a.count, a.count_at)
@@ -996,6 +1004,8 @@ def read(path, which=0):
                         line=colour(line.get(a.get('id')), defs), weight=weight.get(a.get('id')) if weight.get(a.get('id'), 1) != 1 else None,
                         rounded=any(d.get('rounded') == 'true' for x in a.findall(S + 'extension') for d in x.findall('{%s}drawing' % DRAWING)),
                         curve=0.0 if bez is not None else next((float(d.get('curve')) for x in a.findall(S + 'extension') for d in x.findall('{%s}drawing' % DRAWING) if d.get('curve') is not None), None),
+                        data={x.get('name'): x.text for c in a.findall(S + 'extension')
+                              for x in c.findall('{%s}properties/{%s}property' % (DRAWING, DRAWING)) if x.get('name') and x.text},
                         source_at=at(nodes[s], a.get('source'), ends[0], (pts or ends[1:])[0], at_port.get(a.get('source'))),
                         target_at=at(nodes[t], a.get('target'), ends[1], (pts[-1:] or ends[:1])[0], flux and at_port.get(a.get('target')))))
         if arcs[-1].count and cb is not None:  # its place along the line, from the box the file gives

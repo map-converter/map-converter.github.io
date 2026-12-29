@@ -61,6 +61,7 @@ class Arc:
     count: str = None  # its cardinality where one is shown (a consumption's or production's): a number, or '?'
     count_at: tuple = None  # its cardinality's place (r, s): r along its line from the entity (0) to the process (1), s 1 on
     # the left of that way, -1 on the right; None: beside the middle, above it (layout.count_on)
+    data: dict = field(default_factory=dict)  # the line's own properties by name (yEd edge data: Description, ...)
 
 
 @dataclass
