@@ -115,8 +115,8 @@ def _outputs(path, standard=False):
         def read_cd():
             m = graphml.read(path)
             if outside:
-                report.say('warning', '%d element(s) part of a compartment but drawn outside it, kept in it as CellDesigner '
-                           'allows: %s' % (len(outside), '; '.join(rules.lines(m, outside))))
+                report.say('warning', '%d element(s) part of a compartment but drawn outside it, kept in it, as the '
+                           'format allows: %s' % (len(outside), '; '.join(rules.lines(m, outside))))
             return rules.clean(m, found_cd)
 
         def marked():
@@ -128,11 +128,13 @@ def _outputs(path, standard=False):
         cd_out = cds(read_cd)
         for o in cd_out:
             o.explain = problems_cd
-        out = sbgn(read) + [sb(read), qual(read)] + \
+        # SBGN-ML and SBML say membership by reference, as CellDesigner does, wherever the glyph is drawn: an element
+        # across its compartment's border (a channel on a membrane) or outside it keeps its compartment there too
+        out = sbgn(read_cd) + [sb(read_cd), qual(read_cd)] + \
               [Output('-corrected.graphml', 'GraphML (corrected)', lambda: graphml.corrected(read()))] + \
               ([Output('-standard.graphml', 'GraphML (standard sizes)', lambda: graphml.write(style.standardise(read()), soft=True, drawn=True))] if standard else [])
         for o in out:
-            o.explain = problems
+            o.explain = problems_cd if o.label.startswith('SBGN-ML') or o.label.startswith('SBML') else problems
         return cd_out + out + ([Output('-marked.graphml', 'GraphML (marked)', marked, red=True)] if found else [])
     if ext == 'xml':
         read = lambda: rules.checked(rules.joined(celldesigner.read(path)))

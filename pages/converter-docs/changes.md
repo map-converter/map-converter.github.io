@@ -13,6 +13,14 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-29
 
+- GraphML to SBGN-ML and SBML: an element part of a compartment but drawn across its border or outside it (a channel
+  on a membrane) is kept in its compartment, with a warning naming it, as for CellDesigner: both formats say
+  membership by reference, wherever the glyph is drawn. Before, it was left out with its lines (an Exposome module:
+  four TRP channels on the endoplasmic reticulum's border, with 8 logic arcs and 3 stimulations). The marked GraphML
+  still shows it.
+- Every output: a line left out because an element at its end was left out is named, one message each
+  (`re294 (stimulation arc Ambient UFP → TRPV1): its end TRPV1 left out, the line with it`). Before, only the element
+  was said, and the count check reported the lines as lost without a message.
 - SBGN-ML and GraphML: a state variable and a unit of information keep their own size from yEd (their icon's), as
   their bbox in SBGN-ML and their icon in the GraphML back. Before, the GraphML reader kept no size, so SBGN-ML gave
   every state variable of a map one shared width (49.17 px for icons of 40, 48 and 50) and units 7 px a character.

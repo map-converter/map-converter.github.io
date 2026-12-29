@@ -238,6 +238,12 @@ def arc_kind(N, e):
     return 'logic arc' if 'Operator' in (N[e.source].kind, N[e.target].kind) else 'consumption'
 
 
+def arc_words(N, e):
+    # the arc's kind followed by 'arc' once: 'stimulation arc', 'logic arc'
+    k = arc_kind(N, e)
+    return k if k.endswith(' arc') else k + ' arc'
+
+
 def name(N, n):
     # a node as found on the drawing: its label, a complex without one by its members, else its kind
     if N[n].labels and N[n].labels[0]:
@@ -249,7 +255,7 @@ def name(N, n):
 def elements(m, found):
     # each problem's element by its id and as it is found on the drawing: a node by its name, an arc by its ends
     N, arcs = m.nodes, {e.id: e for e in m.arcs}
-    what = lambda i: name(N, i) if i in N else '%s arc %s → %s' % (arc_kind(N, arcs[i]), name(N, arcs[i].source),
+    what = lambda i: name(N, i) if i in N else '%s %s → %s' % (arc_words(N, arcs[i]), name(N, arcs[i].source),
                                                                      name(N, arcs[i].target))
     return ['%s (%s)' % (i, what(i)) for i, _ in found]
 
@@ -275,7 +281,17 @@ def clean(m, found):
             q = N[q].parent
         return q
     nodes = {i: d if kept(d.parent) == d.parent else replace(d, parent=kept(d.parent)) for i, d in N.items() if not left_out(i)}
-    return joined(replace(m, nodes=nodes, arcs=[e for e in m.arcs if e.id not in gone and e.source in nodes and e.target in nodes]))
+    arcs = []
+    for e in m.arcs:
+        if e.id in gone:
+            continue
+        lost = [x for x in (e.source, e.target) if x not in nodes]
+        if lost:  # named one by one, so the count check finds every line that goes with a left-out element
+            report.say('left out', '%s (%s %s → %s): its end %s left out, the line with it' % (
+                e.id, arc_words(N, e), name(N, e.source), name(N, e.target), ' and '.join(name(N, x) for x in lost)))
+            continue
+        arcs.append(e)
+    return joined(replace(m, nodes=nodes, arcs=arcs))
 
 
 def joined(m):
