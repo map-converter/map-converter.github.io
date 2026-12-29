@@ -13,6 +13,10 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-29
 
+- SBGN-ML and GraphML: a state variable and a unit of information keep their own size from yEd (their icon's), as
+  their bbox in SBGN-ML and their icon in the GraphML back. Before, the GraphML reader kept no size, so SBGN-ML gave
+  every state variable of a map one shared width (49.17 px for icons of 40, 48 and 50) and units 7 px a character.
+  Standardising a map still gives them the standard sizes.
 - SBGN-ML and GraphML: a name keeps the size yEd measured. SBGN-ML output gives each glyph's name a label bbox of that
   size, and the GraphML written from SBGN-ML (or from GraphML) uses it. Before, the GraphML estimated every name's size
   from its letters (sepiapterin 82 px wide became 119), so the layout checks found overlaps and lines too close to

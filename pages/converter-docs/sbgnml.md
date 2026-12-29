@@ -25,6 +25,9 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
   (the render extension's stroke-width). The name of a glyph (not a complex, process or gate) gets a label bbox of
   the size yEd measured, centred on the glyph as yEd draws it (not for Newt; a compartment's at its place, for Newt
   too).
+- State variables and units of information keep their own size from yEd (the icon's) as their bbox, read back as it
+  is; without one (a unit drawn as a boxed label, a map from another tool) a state variable takes the map's shared
+  width and a unit 7 px a character, 15 px high.
 - State variables: `P@S455` is value `P`, variable `S455` (the spec's own example: P@T286),
   placed where yEd has the icon, its box as wide as its text needs. Units of information where the file places them, each by its order on the glyph;
   a unit with no place is spread along the top edge, as the GraphML writer does.

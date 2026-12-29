@@ -58,20 +58,34 @@ def states(gn, res):
     return out
 
 
+def icon_size(r):  # an icon's own size, as its resource draws it (yEd's Geometry), None without one
+    g = r.find('.//y:Geometry', NS) if r is not None else None
+    if g is None or not g.get('width') or not g.get('height'):
+        return None
+    w, h = float(g.get('width')), float(g.get('height'))
+    return (w, h) if w > 0 and h > 0 else None
+
+
+def state_sizes(gn, res):  # each state variable's own size, in the order of states()
+    return [icon_size(res.get(l.get('iconData'))) for l in gn.findall('y:NodeLabel', NS)
+            if res.get(l.get('iconData')) is not None and
+            res[l.get('iconData')].find('.//y:GenericNode[@configuration="com.yworks.sbgn.StateVariable"]', NS) is not None]
+
+
 def units(gn, res):
     # units of information (ct:gene, ct:mRNA, N:4): icons, or a second, boxed label (iNOS ASL: "N:4"); with the
     # icon's place on the border (rx, ry), None for a boxed label
     out = []
     for l in gn.findall('y:NodeLabel', NS)[1:]:
         if (l.text or '').strip() and not l.get('iconData'):
-            out.append((l.text.strip(), None)); continue
+            out.append((l.text.strip(), None, None)); continue
         r = res.get(l.get('iconData'))
         # a plain box (iNOS) or yEd's SBGN unit of information glyph (ACLY ct:gene, ct:mRNA)
         if r is None or (r.find('.//y:ShapeNode', NS) is None and
                          r.find('.//y:GenericNode[@configuration="com.yworks.sbgn.UnitOfInformation"]', NS) is None):
             continue
         p = l.find('.//y:SmartNodeLabelModelParameter', NS)
-        out.append((text(r), (float(p.get('nodeRatioX')), float(p.get('nodeRatioY'))) if p is not None else None))
+        out.append((text(r), (float(p.get('nodeRatioX')), float(p.get('nodeRatioY'))) if p is not None else None, icon_size(r)))
     return out
 
 
@@ -141,7 +155,7 @@ def read(path):
         fill = gn.find('y:Fill', NS)
         p = n.getparent().getparent()
         ua = units(gn, res)
-        us = [u for u, _ in ua]
+        us = [u for u, _, _ in ua]
         # a compartment's name: the first label with text
         l = next((l for l in labs if (l.text or '').strip()), None)
         border = gn.find('y:BorderStyle', NS)
@@ -177,7 +191,8 @@ def read(path):
             line=line if line != '#000000' else None,
             weight=(lambda w: w if kind == 'Compartment' or w != 1 else None)(float(border.get('width')))
             if border is not None and border.get('width') else None,
-            states=states(gn, res), units=us, unit_at=[at for _, at in ua], count=count(gn, us),
+            states=states(gn, res), units=us, unit_at=[at for _, at, _ in ua], count=count(gn, us),
+            state_wh=state_sizes(gn, res), unit_wh=[wh for _, _, wh in ua],  # the icons' own sizes, kept in SBGN-ML
             label_at=(float(l.get('x')), float(l.get('y'))) if (kind == 'Compartment' or outline) and l is not None else None,
             label_wh=(float(l.get('width')), float(l.get('height'))) if kind not in ('Complex',) + PROCESSES + ('Operator',)
             and l is not None and (l.text or '').strip() and float(l.get('width') or 0) > 0 and float(l.get('height') or 0) > 0 else None,  # the name as yEd measured it

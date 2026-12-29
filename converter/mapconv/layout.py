@@ -168,14 +168,17 @@ def decorations(d, texts=None):
     # variables, whose shared width (state_width) theirs takes, at this height
     x, y, w, h = d.box
     cx, cy = x + w / 2, y + h / 2
+    # a state variable's or unit's own size where the source gives one (d.state_wh, d.unit_wh: yEd's icon, SBGN-ML's
+    # bbox), else the shared width and 15 px
+    own = lambda l, k: l[k] if k < len(l) else None
     states = []
-    for txt, rx, ry in d.states:
-        sw = round(state_width([t for t, _, _ in d.states] if texts is None else texts, txt) * 15 / 18, 2)
-        states.append((cx + rx * w - sw / 2, cy + ry * h - 7.5, sw, 15.0))
+    for k, (txt, rx, ry) in enumerate(d.states):
+        sw, sh = own(d.state_wh, k) or (round(state_width([t for t, _, _ in d.states] if texts is None else texts, txt) * 15 / 18, 2), 15.0)
+        states.append((cx + rx * w - sw / 2, cy + ry * h - sh / 2, sw, sh))
     units = []
-    for u, rx, ry in unit_places(d):
-        uw = max(3, len(u)) * 7.0  # at least N:2's width, as graphml.write
-        units.append((u, (cx + rx * w - uw / 2, cy + ry * h - 7.5, uw, 15.0)))
+    for k, (u, rx, ry) in enumerate(unit_places(d)):
+        uw, uh = own(d.unit_wh, k) or (max(3, len(u)) * 7.0, 15.0)  # at least N:2's width, as graphml.write
+        units.append((u, (cx + rx * w - uw / 2, cy + ry * h - uh / 2, uw, uh)))
     return states, units
 
 
