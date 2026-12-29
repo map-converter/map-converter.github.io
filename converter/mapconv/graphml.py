@@ -179,6 +179,8 @@ def read(path):
             if border is not None and border.get('width') else None,
             states=states(gn, res), units=us, unit_at=[at for _, at in ua], count=count(gn, us),
             label_at=(float(l.get('x')), float(l.get('y'))) if (kind == 'Compartment' or outline) and l is not None else None,
+            label_wh=(float(l.get('width')), float(l.get('height'))) if kind not in ('Complex',) + PROCESSES + ('Operator',)
+            and l is not None and (l.text or '').strip() and float(l.get('width') or 0) > 0 and float(l.get('height') or 0) > 0 else None,  # the name as yEd measured it
             data={names[x.get('key')]: x.text.strip() for x in n.findall('g:data', NS)
                   if x.get('key') in names and (x.text or '').strip()},
             dashed=border is not None and border.get('type') != 'line',
@@ -272,11 +274,15 @@ def without_tags(m, form):
 
 LINE, CHAR = 16.5, 9.5  # a label line's height and a character's width at font size 14 (the atlas maps)
 ICON_CHAR = 5.4  # a character's width in a unit of information (Dialog 10)
-def _label(l, text, w, h, k=1.0):
+def _label(l, text, w, h, k=1.0, wh=None):
     # the label's text, its box estimated and centred (yEd measures it again when the text is edited);
-    # k: the font size against the standard 14
+    # k: the font size against the standard 14; wh: the name's size where the source measured it (yEd's, kept in
+    # SBGN-ML as the label's bbox), used when it is no larger than a quarter over the estimate, or a character over for a
+    # short name (NO is 28 px in yEd, 22 by the estimate): a box drawn round more than the name is not its size
     lines = text.split('\n') if text else []
     lw, lh = max([len(x) for x in lines] or [0]) * CHAR * k, len(lines) * LINE * k + 4
+    if wh and text and wh[0] <= max(1.25 * lw, lw + CHAR * k) and wh[1] <= 1.25 * lh:
+        lw, lh = wh
     l.text = text or None
     l.set('hasText', 'true' if text else 'false')
     for k, v in (('width', lw), ('height', lh), ('x', (w - lw) / 2), ('y', (h - lh) / 2)):
@@ -415,7 +421,8 @@ def write(diagram, soft=False, drawn=False):
         fs = d.font or font  # the source's own size (CellDesigner, Newt), else the map's
         if not sign and (d.font or font != 14):
             l.set('fontSize', '%g' % fs)
-        _label(l, sign or next((x for x in d.labels if x), ''), w, h, fs / 14)  # the name; a second label is a unit (N:4)
+        _label(l, sign or next((x for x in d.labels if x), ''), w, h, fs / 14,
+               None if sign or d.kind == 'Complex' else d.label_wh)  # the name; a second label is a unit (N:4)
         if d.text:
             l.set('textColor', d.text)
         if d.bold:

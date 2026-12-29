@@ -13,6 +13,16 @@ Changes inside the code that leave every file the same are listed only when they
 
 ## 2026-12-29
 
+- SBGN-ML and GraphML: a name keeps the size yEd measured. SBGN-ML output gives each glyph's name a label bbox of that
+  size, and the GraphML written from SBGN-ML (or from GraphML) uses it. Before, the GraphML estimated every name's size
+  from its letters (sepiapterin 82 px wide became 119), so the layout checks found overlaps and lines too close to
+  names that yEd does not draw.
+- Annotation: `python3 -m mapconv.annotate` reads and writes SBGN-ML as well as GraphML (`<in.sbgn> <out.sbgn>`), so
+  a version made in SBGN-ML can be annotated again. Before, it read GraphML only.
+- SBGN-ML output: a glyph with more sites of a value than circles of it (three Ac sites, one Ac circle) writes each
+  site as a link on that value's first circle, as the viewer's editor does. Before, one link per circle was written
+  and the rest went into the notes line `PTM:`, which Newt drops. The notes line keeps only sites whose value no
+  circle shows.
 - SBGN-ML output: a logic gate's References are written as its annotation (`bqbiol:isDescribedBy`, one bag each), as
   a process's, and read back. Before, a gate's references were written nowhere, so GraphML -> SBGN-ML -> GraphML lost
   them.

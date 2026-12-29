@@ -22,7 +22,9 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
 - Complex members are child glyphs of the complex. An entity in a compartment gets its
   `compartmentRef` (the nearest compartment around it); compartments come first, drawn under
   the rest. A compartment's label keeps its place (label bbox from the yEd label), and its outline width
-  (the render extension's stroke-width).
+  (the render extension's stroke-width). The name of a glyph (not a complex, process or gate) gets a label bbox of
+  the size yEd measured, centred on the glyph as yEd draws it (not for Newt; a compartment's at its place, for Newt
+  too).
 - State variables: `P@S455` is value `P`, variable `S455` (the spec's own example: P@T286),
   placed where yEd has the icon, its box as wide as its text needs. Units of information where the file places them, each by its order on the glyph;
   a unit with no place is spread along the top edge, as the GraphML writer does.
@@ -85,8 +87,9 @@ cd2sbgnml read. It writes from yEd GraphML and reads the way back.
   site from the node property PTM (`P@S1177`), each circle the first unused site of its value, in the order drawn, and
   is written with its value only, `<state value="P"/>`, the site kept as an RDF link on its glyph,
   `bqbiol:hasProperty` `urn:sbgn:site:<state variable id>:P@S1177`, so other tools draw P as the map does and keep the
-  site (Newt keeps such links and drops a glyph's notes). The sites no circle takes (more sites than circles) go into
-  the glyph's notes as `PTM: P@Y1190 P@Y999`, so no site is lost. A PTM line with no site (`Ub`, its circle drawn)
+  site (Newt keeps such links and drops a glyph's notes). More sites of a value than its circles: each further one is
+  a link on the first circle of that value too (`urn:sbgn:site:<id>_sv0:P@Y999`). Only the sites whose value no circle
+  shows go into the glyph's notes, as `PTM: Ac@K5`, so no site is lost. A PTM line with no site (`Ub`, its circle drawn)
   has no site or link to go to: then the property PTM is also kept as it is in the glyph's extension, with the other
   properties, and read back over the sites (not for Newt).
 - The map has `language="process description"`, not `version`: libsbgn's schema lists no PD
@@ -180,6 +183,9 @@ each message list naming the map ("map 2 of 3 in the file (id)"). Test: `tests/s
   `necessary stimulation` is `trigger`. A
   compartment's outline width from the render extension's stroke-width; its name placed by its label's bbox, which
   the GraphML writer keeps as a top left, top or top right label (yEd places an internal label by its position).
+- A name's label bbox gives its size in the GraphML (yEd's NodeLabel width and height), where it is at most a
+  quarter, or one character, over the converter's estimate from its letters; a larger box is taken as drawn round
+  more than the name, and the estimate is used.
 - Association, dissociation and perturbing agent are shown as themselves: read as the maps' glyphs (the
   generic process, a phenotype) with the node property "SBGN class" holding the class; the GraphML writes a perturbing
   agent as yEd's PerturbingAgent, the viewer's renderer draws the association's filled circle and the dissociation's

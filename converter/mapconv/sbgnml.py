@@ -363,6 +363,14 @@ def write(diagram, newt=False, af=None):
         site, undrawn = sites(d.data, [t for t, _, _ in d.states])
         # a site in the circle's text is drawn (written as its variable); one from PTM is not (a site link)
         hidden = [('%s_sv%d' % (ids[i], k), txt + '@' + site[k]) for k, (txt, _, _) in enumerate(d.states) if site[k] and '@' not in txt]
+        # more sites of a value than its circles (GOT2: one Ac, three sites): each a link on the first circle of that
+        # value too, as the viewer's editor writes them; only a site whose value no circle shows stays a note line
+        first = {}
+        for k, (txt, _, _) in enumerate(d.states):
+            if '@' not in txt:
+                first.setdefault(txt, '%s_sv%d' % (ids[i], k))
+        hidden += [(first[x.partition('@')[0]], x) for x in undrawn if '@' in x and x.partition('@')[0] in first]
+        undrawn = [x for x in undrawn if not ('@' in x and x.partition('@')[0] in first)]
         annotate(g, i, d, undrawn, hidden)
         if d.kind == 'Compartment' and d.oval and not newt:  # an oval, in the glyph's extension (SBGN-ML has no shape for a
             # compartment, which the spec lets take any shape; Newt draws every compartment its own way)
@@ -384,7 +392,9 @@ def write(diagram, newt=False, af=None):
             lab = etree.SubElement(g, S + 'label', text=name)
             if d.kind == 'Compartment' and d.label_at:
                 lines = name.split('\n')
-                bbox(lab, x + d.label_at[0], y + d.label_at[1], max(len(t) for t in lines) * CHAR, len(lines) * LINE)
+                bbox(lab, x + d.label_at[0], y + d.label_at[1], *(d.label_wh or (max(len(t) for t in lines) * CHAR, len(lines) * LINE)))
+            elif d.label_wh and d.kind != 'Complex' and not newt:  # the name's size as yEd measured it, centred as yEd draws it
+                bbox(lab, x + (w - d.label_wh[0]) / 2, y + (h - d.label_wh[1]) / 2, *d.label_wh)
         elif d.kind == 'Operator' and cls != 'equivalence':  # the equivalence glyph has no label (the spec, 2.9.4)
             etree.SubElement(g, S + 'label', text=cls.upper())
         if d.data.get('SBGN clone') and d.kind in CLASS and d.kind not in PROCESSES:  # a clone marker, after the label
@@ -938,7 +948,7 @@ def read(path, which=0):
                         states=states, units=units, unit_at=unit_at, state_wh=state_wh, unit_wh=unit_wh,
                         count=(n[0] if n else 2) if cls.endswith(' multimer') else 1,
                         label_at=(num(lb.get('x')) - x, num(lb.get('y')) - y) if kind == 'Compartment' and lb is not None else None,
-                        label_wh=(num(lb.get('w')), num(lb.get('h'))) if kind == 'Compartment' and lb is not None and lb.get('w') and lb.get('h') and num(lb.get('w')) > 0 and num(lb.get('h')) > 0 else None,
+                        label_wh=(num(lb.get('w')), num(lb.get('h'))) if kind not in PROCESSES + ('Operator',) and lb is not None and lb.get('w') and lb.get('h') and num(lb.get('w')) > 0 and num(lb.get('h')) > 0 else None,
                         data=data, font=font.get(oid), text=text_colour(tcolour.get(oid), defs),
                         bold=(tbold.get(oid) or '').strip().lower() == 'bold',
                         small=next((font[c.get('id')] for c in g.findall(S + 'glyph') if c.get('id') in font and

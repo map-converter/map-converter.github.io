@@ -60,6 +60,15 @@ keeps no identifiers from an earlier record (values copied with a node from
 another map would name another entry); those removed are listed. Labels and
 geometry are not changed; check with the comparison in the map README.
 
+A map kept as SBGN-ML (a version made by yedit) is annotated the same way, from
+and to `.sbgn`:
+
+    python3 -m mapconv.annotate <map>/versions/<map>-v2.sbgn <map>/versions/<map>-v2-annotated.sbgn <map>/annotation/ids.csv <map>/annotation
+
+The identifiers go into each glyph's links (`bqbiol:is`; a family's members as
+`bqbiol:hasVersion`, Member annotation in its extension), the rest of the map is
+written back as the converter reads it.
+
 ## 3. Publish
 
 Copy the annotated GraphML to the website's `downloads/<map>.graphml` and run
