@@ -1009,7 +1009,8 @@ def read(path):
         cnt = [int(u[2:]) for u in units if re.fullmatch(r'N:\d+', u)]
         if n == 2 and cnt:  # a dimer with its count as a unit (the writer beyond 2, AsthmaMap)
             n = cnt[0]
-        elif n > 1:  # N:x as on every multimer of the atlas yEd maps (N:2 included)
+        elif n > 1 and not cnt:  # N:x as on every multimer of the atlas yEd maps (N:2 included); a count already
+            # drawn as the unit (homodimer 4 with N:4, as CellDesigner saves it) is kept once
             units.append('N:%d' % n)
         pv = f(a, 'cd:usualView/cd:paint')
         desc = f(an, './/rdf:Description') if an is not None else None

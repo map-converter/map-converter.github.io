@@ -11,6 +11,13 @@ What changed for people who use the converter, newest first, by the date it went
 Changes inside the code that leave every file the same are listed only when they change how the converter works.
 
 
+## 2026-12-30
+
+- CellDesigner to every output: a multimer beyond 2 saved by CellDesigner with its count both as the multimer count
+  and as the unit N:x (homodimer 4 with the unit N:4, as CellDesigner saves a protein whose N is set and shown) has one
+  N:4. Before, the count was added as a second N:4, so SBGN-ML showed it twice in Newt and other tools.
+
+
 ## 2026-12-29
 
 - GraphML to SBGN-ML and SBML: an element part of a compartment but drawn across its border or outside it (a channel
